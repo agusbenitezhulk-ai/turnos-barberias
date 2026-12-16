@@ -178,3 +178,6 @@ aplicar primero el borrador fase 4 en una base descartable.
 
 All R01–R07 are specifications only and must be rehearsed against a disposable
 database using the same PostgreSQL major version before production approval.
+
+
+| R08 | Insertar o actualizar una reserva con `shop_id` de un local y `barber_id` de otro | La FK compuesta rechaza la operación; no se crea ni modifica una reserva. |
