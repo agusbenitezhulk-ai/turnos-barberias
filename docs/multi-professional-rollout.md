@@ -66,13 +66,14 @@ start. Blocks are scoped to the professional and date.
 - Do not physically delete professionals with bookings. Deactivate them instead.
 - The existing legacy `barber_panel` does not yet include professional labels;
   either extend it in a coordinated migration or add a professional-aware panel RPC.
-- The existing customer booking frontend currently discards the returned booking
-  token. Preserve or fix that separately; it is not part of the multi-professional
-  schema cutover.
+- The customer frontend now stores successful booking tokens per shop in browser
+  localStorage, displays a copyable recovery code, and supports “Mis turnos” for
+  recovery, future cancellation, and post-visit ratings. This remains pending
+  browser/database integration tests.
 
 ## Safety and known limitations
 
-- All three SQL files are additive drafts; none has been executed on Supabase.
+- The four SQL phase files are additive drafts; none has been executed on Supabase.
 - The legacy unique index `barber.bookings_slot` still blocks same-time bookings
   across different professionals. Parallel booking is NOT enabled.
 - Phase 3 validates shop ownership through `barber.auth` before reading or changing
@@ -89,7 +90,7 @@ start. Blocks are scoped to the professional and date.
 - El índice parcial legado `barber.bookings_slot` sigue siendo único por `(shop_id, day, slot)`. Mientras exista, no se pueden reservar dos profesionales de la misma barbería para el mismo inicio de turno. No eliminarlo hasta migrar todos los escritores legacy y completar pruebas de regresión.
 - Las RPC nuevas serializan escrituras por fila de profesional (`SELECT ... FOR UPDATE`). La simultaneidad entre profesionales solo se habilita al sustituir el índice legado y confirmar que **todos** los escritores asignan `barber_id` y respetan el mismo bloqueo.
 - Las RPC de fase 2 generan slots con el tamaño global `shops.slot_min`. Si en el futuro se habilitan duraciones distintas por servicio, habrá que cambiar el algoritmo de solapamiento para usar la duración real de cada servicio.
-- La reserva del cliente devuelve un token, pero el frontend actual no lo conserva. Esto no bloquea la asignación multi-profesional, pero deja pendiente recuperar/cancelar/valorar desde el flujo del cliente.
+- El frontend ya conserva el token devuelto por la reserva y ofrece recuperar, cancelar y calificar desde “Mis turnos”. Falta ejecutar pruebas de integración en navegador y base descartable.
 
 ### Protocolo de concurrencia requerido (en base descartable, nunca en producción)
 
