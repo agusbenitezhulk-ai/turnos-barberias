@@ -85,3 +85,40 @@ not evidence that those rows are currently public.
 
 The new atomic profile-and-hours RPC and one-time rating change exist only in
 the branch drafts. They are not present in production.
+
+
+## Auditoría de tokens y calificaciones en producción (solo lectura, 2026-12-16)
+
+Se consultaron las definiciones instaladas de `barber_mine`,
+`barber_client_cancel` y `barber_rate`, además de sus permisos:
+
+- `barber_mine(p_slug, p_tokens)` filtra por slug, limita el array a sus
+  primeros 20 elementos y excluye reservas canceladas. Devuelve datos mínimos
+  de turno, servicio, estado temporal y calificación; no devuelve nombre ni
+  teléfono del cliente.
+- `barber_client_cancel(p_token)` solo cancela la reserva no cancelada cuyo
+  token coincide y cuya fecha/hora aún es futura. El token UUID actúa como
+  credencial bearer; no se requiere sesión de usuario.
+- La definición instalada de `barber_rate` permite actualizar `stars`
+  repetidamente para un turno pasado. Esto significa que un segundo envío
+  puede sobrescribir la primera calificación en producción. La versión de
+  fase 4 agrega `stars IS NULL` y rechaza el segundo intento, pero sigue
+  siendo un borrador no desplegado.
+- Las tres RPC tienen EXECUTE para `anon` y `authenticated` (además de
+  postgres/service_role). La aplicación inspeccionada usa el flujo anon.
+- No se observó control de frecuencia dentro de las definiciones SQL de estas
+  tres RPC. Esto no demuestra ausencia de controles externos en infraestructura;
+  se debe verificar cualquier rate limiting en Edge/CDN antes del lanzamiento.
+
+Controles operativos recomendados:
+- Tratar el UUID como secreto: no incluirlo en URLs, analítica, logs propios ni
+  mensajes públicos; mostrarlo solo al cliente y permitir copiarlo.
+- Mantener validación de UUID en el cliente como ayuda de UX, sin considerarla
+  una barrera de seguridad del servidor.
+- En pruebas, confirmar que un token de una barbería no devuelve turnos de otra,
+  que un token inválido no revela datos y que cancelar un turno no permite
+  volver a consultarlo como activo.
+- No revocar ACL legacy hasta confirmar que no hay consumidores externos.
+
+La consulta fue de solo lectura. No se modificaron funciones, ACL, reservas ni
+datos de producción.
