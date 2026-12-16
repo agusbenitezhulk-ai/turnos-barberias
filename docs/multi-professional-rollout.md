@@ -318,3 +318,12 @@ El workflow quedó configurado, pero GitHub todavía no reporta una ejecución n
 checks para los commits revisados. Por eso no se considera una validación CI
 exitosa. Esta comprobación estática tampoco sustituye parser PostgreSQL,
 pruebas de integración, navegador ni concurrencia.
+
+
+## Integridad referencial compuesta
+
+Fase 1 ahora define una FK compuesta desde
+`bookings(shop_id, barber_id)` hacia `barbers(shop_id, id)`. Esto impide que
+una reserva se vincule a un profesional de otra barbería incluso si un futuro
+escritor omite una validación de alcance. `barber_id` sigue nullable durante
+el rollout, por lo que la FK no bloquea las reservas legacy antes del cutover.
