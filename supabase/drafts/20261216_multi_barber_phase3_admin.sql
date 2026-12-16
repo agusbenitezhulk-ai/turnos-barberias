@@ -411,6 +411,26 @@ begin
 end
 $function$;
 
+
+-- Explicit RPC exposure. The browser uses anon plus the shop-key checks in
+-- owner functions; authenticated has no current frontend use case.
+revoke all on function public.barber_professionals_panel(text, text) from public, authenticated;
+revoke all on function public.barber_professional_save(text, text, bigint, text, text, boolean) from public, authenticated;
+revoke all on function public.barber_professional_hours_save(text, text, bigint, jsonb) from public, authenticated;
+revoke all on function public.barber_professional_blocks(text, text, bigint, date, date) from public, authenticated;
+revoke all on function public.barber_professional_block_add(text, text, bigint, date, boolean, time, time, text) from public, authenticated;
+revoke all on function public.barber_professional_block_delete(text, text, bigint) from public, authenticated;
+revoke all on function public.barber_professionals_public(text) from public, authenticated;
+revoke all on function public.barber_professional_bookings_panel(text, text) from public, authenticated;
+grant execute on function public.barber_professionals_panel(text, text) to anon, service_role;
+grant execute on function public.barber_professional_save(text, text, bigint, text, text, boolean) to anon, service_role;
+grant execute on function public.barber_professional_hours_save(text, text, bigint, jsonb) to anon, service_role;
+grant execute on function public.barber_professional_blocks(text, text, bigint, date, date) to anon, service_role;
+grant execute on function public.barber_professional_block_add(text, text, bigint, date, boolean, time, time, text) to anon, service_role;
+grant execute on function public.barber_professional_block_delete(text, text, bigint) to anon, service_role;
+grant execute on function public.barber_professionals_public(text) to anon, service_role;
+grant execute on function public.barber_professional_bookings_panel(text, text) to anon, service_role;
+
 commit;
 
 -- Frontend contract:
