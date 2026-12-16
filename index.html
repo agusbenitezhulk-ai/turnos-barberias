@@ -170,7 +170,7 @@ function hoursEditor(rows=[]){
   const byDay=new Map(rows.map(x=>[+x.day_of_week,x]));
   $("prohours").replaceChildren(...DN.map((name,i)=>{
     const r=byDay.get(i),wrap=el("div","",{className:"box pro-hour"});wrap.dataset.day=i;
-    const enabled=el("input","",{type:"checkbox",className:"hour-active",checked:!!r});
+    const enabled=el("input","",{type:"checkbox",className:"hour-active",checked:!!r&&r.active!==false});
     const open=el("input","",{type:"time",className:"hour-open",value:r?.opens||shop.opens||"09:00"});
     const close=el("input","",{type:"time",className:"hour-close",value:r?.closes||shop.closes||"18:00"});
     const label=el("label","");label.append(enabled," "+name);
@@ -196,7 +196,7 @@ async function loadAdminProfessionals(){
   fill("mp",adminProfessionals.filter(p=>p.active).map(p=>[p.id,p.name]));
   fill("blockpro",adminProfessionals.map(p=>[p.id,p.name+(p.active?"":" (inactivo)")]));
   const selected=adminProfessionals.find(p=>String(p.id)===$("mp").value);
-  fill("md",nextDays(selected?.weekly_hours||shop.days).map(d=>[d,date(d)]));
+  fill("md",nextDays(selected?selected.weekly_hours.filter(h=>h.active).map(h=>h.day_of_week):shop.days).map(d=>[d,date(d)]));
   if(!editingPro)hoursEditor([]);
 }
 function editProfessional(p){
