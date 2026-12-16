@@ -5,13 +5,21 @@ tested on a development database, and the frontend cutover is completed.
 
 ## Required order
 
-1. Review/apply Phase 1 schema in a disposable development database.
-2. Review/apply Phase 2 availability and booking RPCs.
-3. Review/apply Phase 3 owner administration RPCs.
-4. Build and test the frontend against that development database.
-5. Only after all booking writers are migrated and concurrency tests pass, perform
-   the separate final index cutover. Never drop the legacy shop-wide unique index
-   as part of these draft phases.
+1. Pause booking writes (or put the app in maintenance mode) before Phase 1.
+   Phase 1 adds/backfills `barber_id`; old writers do not know this column and
+   would otherwise resume inserting NULL assignments as soon as Phase 1 commits.
+2. Apply Phase 1 schema and verify the backfill/preflight.
+3. Apply Phase 2 RPCs. Keep the existing frontend in place; do not expose the new
+   booking endpoints yet.
+4. Apply Phase 4 legacy compatibility immediately after Phase 2. This upgrades
+   old booking writers to assign the default active professional. Keep writes
+   paused until this phase commits and a smoke test confirms legacy booking paths.
+5. Apply Phase 3 owner administration RPCs, then test the frontend against the
+   development database. Only now enable professional selection and block tools.
+6. Resume booking writes only after preflight confirms zero NULL/invalid assignments.
+   Keep the old shop-wide unique index until every writer is migrated and all
+   concurrency tests pass; replace it only in a separately reviewed final cutover.
+Never apply the new frontend against production before its RPC phases exist.
 
 ## Owner administration RPCs
 
@@ -327,3 +335,15 @@ Fase 1 ahora define una FK compuesta desde
 una reserva se vincule a un profesional de otra barbería incluso si un futuro
 escritor omite una validación de alcance. `barber_id` sigue nullable durante
 el rollout, por lo que la FK no bloquea las reservas legacy antes del cutover.
+
+
+## Deployment sequencing hazard found in review (2026-12-16)
+
+Phase 1 backfills existing rows, but the legacy booking RPCs do not populate
+`barber_id` until Phase 4. If booking writes resume after Phase 1 and before
+Phase 4, new bookings can be inserted with a NULL professional. Therefore the
+deployment sequence explicitly pauses booking writes across this interval,
+applies Phase 2 then Phase 4, verifies the preflight, and only then resumes.
+Phase 3 block administration is enabled after legacy writers are compatible so
+its conflict checks cannot miss a newly-created legacy booking with NULL
+`barber_id`. This is a release requirement, not merely a test recommendation.
