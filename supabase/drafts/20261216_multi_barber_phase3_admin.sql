@@ -401,13 +401,18 @@ begin
        or not (item ? 'closes') then
       raise exception 'Cada día requiere day_of_week, opens y closes';
     end if;
+    if jsonb_typeof(item->'day_of_week') <> 'number'
+       or jsonb_typeof(item->'opens') <> 'string'
+       or jsonb_typeof(item->'closes') <> 'string' then
+      raise exception 'Día y horarios deben tener formatos válidos';
+    end if;
     day_no := (item->>'day_of_week')::integer;
     open_time := (item->>'opens')::time;
     close_time := (item->>'closes')::time;
-    if day_no < 0 or day_no > 6 or day_no = any(seen_days) then
+    if day_no is null or day_no < 0 or day_no > 6 or day_no = any(seen_days) then
       raise exception 'Día inválido o repetido (usar 0 domingo a 6 sábado)';
     end if;
-    if close_time <= open_time then
+    if open_time is null or close_time is null or close_time <= open_time then
       raise exception 'La hora de cierre debe ser posterior a la apertura';
     end if;
     seen_days := array_append(seen_days, day_no);
