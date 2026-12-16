@@ -242,6 +242,18 @@ begin
 end
 $function$;
 
+
+-- Explicit RPC exposure: these browser-facing functions use the anon role.
+-- Do not leave the PostgreSQL default PUBLIC EXECUTE grant in place.
+revoke all on function public.barber_slots_for(text, bigint, date) from public, authenticated;
+revoke all on function public.barber_free_for(text, text, bigint, date) from public, authenticated;
+revoke all on function public.barber_book_for(text, bigint, bigint, date, text, text, text) from public, authenticated;
+revoke all on function public.barber_add_for(text, text, bigint, bigint, date, text, text, text) from public, authenticated;
+grant execute on function public.barber_slots_for(text, bigint, date) to anon, service_role;
+grant execute on function public.barber_free_for(text, text, bigint, date) to anon, service_role;
+grant execute on function public.barber_book_for(text, bigint, bigint, date, text, text, text) to anon, service_role;
+grant execute on function public.barber_add_for(text, text, bigint, bigint, date, text, text, text) to anon, service_role;
+
 commit;
 
 -- Before release, add owner RPCs to manage professionals, weekly hours and
