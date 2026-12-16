@@ -354,6 +354,100 @@ end
 $function$;
 
 
+-- Atomic professional + weekly-hours save. Prevents a professional from being
+-- left without its intended schedule if the second write would otherwise fail.
+create or replace function public.barber_professional_save_with_hours(
+  p_slug text,
+  p_key text,
+  p_barber_id bigint,
+  p_name text,
+  p_specialty text,
+  p_active boolean,
+  p_hours jsonb
+)
+returns bigint
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  s barber.shops := barber.auth(p_slug, p_key);
+  saved_id bigint;
+  item jsonb;
+  day_no integer;
+  open_time time;
+  close_time time;
+  seen_days integer[] := array[]::integer[];
+begin
+  if p_name is null or length(btrim(p_name)) not between 2 and 60 then
+    raise exception 'El nombre debe tener entre 2 y 60 caracteres';
+  end if;
+  if length(coalesce(p_specialty, '')) > 80 then
+    raise exception 'La especialidad no puede superar 80 caracteres';
+  end if;
+  if p_hours is null or jsonb_typeof(p_hours) <> 'array'
+     or jsonb_array_length(p_hours) > 7 then
+    raise exception 'El horario debe ser una lista de hasta 7 días';
+  end if;
+
+  -- Validate every day before making any write.
+  for item in select value from jsonb_array_elements(p_hours)
+  loop
+    if jsonb_typeof(item) <> 'object'
+       or not (item ? 'day_of_week')
+       or not (item ? 'opens')
+       or not (item ? 'closes') then
+      raise exception 'Cada día requiere day_of_week, opens y closes';
+    end if;
+    day_no := (item->>'day_of_week')::integer;
+    open_time := (item->>'opens')::time;
+    close_time := (item->>'closes')::time;
+    if day_no < 0 or day_no > 6 or day_no = any(seen_days) then
+      raise exception 'Día inválido o repetido (usar 0 domingo a 6 sábado)';
+    end if;
+    if close_time <= open_time then
+      raise exception 'La hora de cierre debe ser posterior a la apertura';
+    end if;
+    seen_days := array_append(seen_days, day_no);
+  end loop;
+
+  if p_barber_id is null then
+    insert into barber.barbers (shop_id, name, specialty, active)
+    values (s.id, btrim(p_name), coalesce(btrim(p_specialty), ''), coalesce(p_active, true))
+    returning id into saved_id;
+  else
+    perform 1 from barber.barbers
+    where id = p_barber_id and shop_id = s.id
+    for update;
+    if not found then
+      raise exception 'Profesional no encontrado en esta barbería';
+    end if;
+    update barber.barbers
+    set name = btrim(p_name),
+        specialty = coalesce(btrim(p_specialty), ''),
+        active = coalesce(p_active, true)
+    where id = p_barber_id and shop_id = s.id
+    returning id into saved_id;
+  end if;
+
+  delete from barber.barber_weekly_hours where barber_id = saved_id;
+  for item in select value from jsonb_array_elements(p_hours)
+  loop
+    insert into barber.barber_weekly_hours (
+      barber_id, day_of_week, opens, closes, active
+    )
+    values (
+      saved_id,
+      (item->>'day_of_week')::smallint,
+      (item->>'opens')::time,
+      (item->>'closes')::time,
+      coalesce((item->>'active')::boolean, true)
+    );
+  end loop;
+  return saved_id;
+end
+$function$;
+
 -- Public directory for the customer booking flow. Exposes only active professional
 -- identifiers and display fields; never returns owner keys or private shop data.
 create or replace function public.barber_professionals_public(p_slug text)
@@ -431,6 +525,7 @@ $function$;
 -- owner functions; authenticated has no current frontend use case.
 revoke all on function public.barber_professionals_panel(text, text) from public, authenticated;
 revoke all on function public.barber_professional_save(text, text, bigint, text, text, boolean) from public, authenticated;
+revoke all on function public.barber_professional_save_with_hours(text, text, bigint, text, text, boolean, jsonb) from public, authenticated;
 revoke all on function public.barber_professional_hours_save(text, text, bigint, jsonb) from public, authenticated;
 revoke all on function public.barber_professional_blocks(text, text, bigint, date, date) from public, authenticated;
 revoke all on function public.barber_professional_block_add(text, text, bigint, date, boolean, time, time, text) from public, authenticated;
@@ -439,6 +534,7 @@ revoke all on function public.barber_professionals_public(text) from public, aut
 revoke all on function public.barber_professional_bookings_panel(text, text) from public, authenticated;
 grant execute on function public.barber_professionals_panel(text, text) to anon, service_role;
 grant execute on function public.barber_professional_save(text, text, bigint, text, text, boolean) to anon, service_role;
+grant execute on function public.barber_professional_save_with_hours(text, text, bigint, text, text, boolean, jsonb) to anon, service_role;
 grant execute on function public.barber_professional_hours_save(text, text, bigint, jsonb) to anon, service_role;
 grant execute on function public.barber_professional_blocks(text, text, bigint, date, date) to anon, service_role;
 grant execute on function public.barber_professional_block_add(text, text, bigint, date, boolean, time, time, text) to anon, service_role;
