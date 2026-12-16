@@ -331,7 +331,7 @@ begin
     if jsonb_typeof(v) <> 'object'
        or length(trim(coalesce(v->>'name', ''))) not between 2 and 60
        or (v->>'price') is null
-       or (v->>'price') !~ '^[0-9]{1,9}
+       or (v->>'price') !~ '^[0-9]{1,9}$' then
       raise exception 'Revisá el nombre y el precio de cada servicio';
     end if;
 
@@ -353,38 +353,5 @@ $function$;
 
 commit;
 
--- Fase 4 completa: barber_save también se reemplaza para conservar
--- compatibilidad de perfil/servicios sin pisar agendas individuales.
- then
-      raise exception 'Revisá el nombre y el precio de cada servicio';
-    end if;
-
-    if v->>'id' is null or v->>'id' = '' then
-      insert into barber.services(shop_id, name, price)
-      values(s.id, trim(v->>'name'), (v->>'price')::integer);
-    else
-      service_id := (v->>'id')::bigint;
-      update barber.services
-      set name = trim(v->>'name'), price = (v->>'price')::integer, active = true
-      where id = service_id and shop_id = s.id;
-      if not found then
-        raise exception 'Servicio no encontrado en esta barbería';
-      end if;
-    end if;
-  end loop;
-end
-$function$;
-
-commit;
-
--- Intentionally not replaced in this phase:
--- * barber_save: updates shop profile/services, not bookings. A separate
---   compatibility decision is needed for mapping legacy shop-wide hours onto
---   individual professional schedules without overwriting custom schedules.
--- * barber_cancel / barber_client_cancel / barber_rate: update existing rows
---   only and do not create bookings or change their professional assignment.
--- * barber_panel: legacy response contract remains unchanged; the migrated
---   frontend uses barber_professional_bookings_panel.
---
--- Before release, verify actual function ACLs and all call paths in development.
--- Then test legacy and *_for RPCs together, including concurrent booking attempts.
+-- Fase 4 completa: incluye compatibilidad legacy para reservas, onboarding
+-- y edición de perfil/servicios sin sobrescribir agendas individuales.
