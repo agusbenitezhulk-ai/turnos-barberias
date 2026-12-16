@@ -293,7 +293,7 @@ begin
      or length(coalesce(p->>'descr', '')) > 400 then
     raise exception 'Revisá el nombre, la promo y la descripción';
   end if;
-  if jsonb_typeof(p->'services') <> 'array' then
+  if jsonb_typeof(p->'services') is distinct from 'array' then
     raise exception 'La lista de servicios es inválida';
   end if;
 
@@ -301,6 +301,14 @@ begin
   if slot_minutes is null or slot_minutes < 10 or slot_minutes > 240 then
     raise exception 'Los minutos por turno deben estar entre 10 y 240';
   end if;
+
+  -- Slot length is shop-wide in this version. Lock professionals in stable
+  -- order so a slot-length change cannot race with an in-flight booking.
+  perform 1
+  from barber.barbers
+  where shop_id = s.id
+  order by id
+  for update;
 
   update barber.shops
   set name = trim(p->>'name'),
