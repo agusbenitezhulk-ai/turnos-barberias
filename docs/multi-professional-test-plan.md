@@ -115,6 +115,10 @@ After applying phases 2 and 3 in development, verify:
 | C12 | Delete a block for A | Book A in the formerly blocked interval | The booking may succeed only if the block deletion commits first and all other availability checks pass. |
 | C13 | Change shop-wide slot length | Book a slot for any professional | The operations serialize through professional row locks; no booking is accepted using a mixed old/new slot length. |
 
+| C14 | Two concurrent overlapping block creations for A/date | Both requests | Exactly one succeeds; the second sees the committed block and is rejected. |
+| C15 | Legacy `barber_book` and new `barber_book_for` concurrently use the same phone at different professionals, with one existing future booking | Both requests | At most one succeeds; the shared shop advisory lock preserves the two-booking limit across both RPC paths. |
+| C16 | Legacy and new public booking RPCs concurrently run when 19 bookings were created in the last hour | Both requests | At most one succeeds; the shared shop advisory lock preserves the 20-per-hour limit across both RPC paths. |
+
 These are additional specifications only. They have not been executed. In particular,
 F15 requires the owner agenda to surface bookings that no longer fit the edited
 weekly schedule; it must never silently alter customer reservations.
