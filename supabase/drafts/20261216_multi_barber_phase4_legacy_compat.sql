@@ -95,6 +95,12 @@ begin
     raise exception 'Barbería no encontrada';
   end if;
 
+  -- Shared configuration lock allows concurrent bookings across professionals,
+  -- but serializes them against shop-wide slot_min changes and professional creation.
+  perform pg_advisory_xact_lock_shared(
+    hashtextextended('barber-shop-config:' || s.id::text, 0)
+  );
+
   select * into pr
   from barber.barbers
   where shop_id = s.id and active
@@ -310,8 +316,14 @@ begin
     raise exception 'Los minutos por turno deben estar entre 10 y 240';
   end if;
 
-  -- Slot length is shop-wide in this version. Lock professionals in stable
-  -- order so a slot-length change cannot race with an in-flight booking.
+  -- Exclusive configuration lock coordinates slot_min changes with bookings
+  -- (shared lock) and professional creation (exclusive lock), including a
+  -- newly inserted professional that a row-lock sweep could otherwise miss.
+  perform pg_advisory_xact_lock(
+    hashtextextended('barber-shop-config:' || s.id::text, 0)
+  );
+
+  -- Keep stable per-professional locks for schedule/booking serialization.
   perform 1
   from barber.barbers
   where shop_id = s.id
