@@ -249,3 +249,11 @@ authenticated y probarse en desarrollo.
 
 No se habilita aún la simultaneidad entre profesionales. El índice único
 global legado sigue vigente en la base conectada y en el plan de despliegue.
+
+
+## Auditoría adicional de consistencia y tokens (2026-12-16)
+
+- Se incorpora `barber_professional_save_with_hours` para guardar perfil y agenda semanal en una sola transacción; el frontend deja de ejecutar dos RPC separadas.
+- La RPC de calificación legacy se ajusta en el borrador de fase 4 para aceptar solo la primera calificación (`stars IS NULL`).
+- Los tokens siguen siendo credenciales bearer: quien posea el UUID puede consultar el turno y ejecutar las acciones permitidas. `barber_mine` limita la consulta a los primeros 20 tokens y filtra por slug y reservas no canceladas.
+- Estas correcciones son borradores. No se aplicaron a producción ni se probaron contra PostgreSQL; ejecutar F30–F31 en una base descartable antes del despliegue.
