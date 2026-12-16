@@ -125,7 +125,7 @@ const wa=(phone,text)=>"https://wa.me/"+(phone.length===10?"549"+phone:phone)+"?
 
 function drawClient(){
   $("promo").textContent=shop.promo;$("promo").hidden=!shop.promo;
-  $("pros").replaceChildren(...professionals.map(p=>chip(p.name+(p.specialty?" · "+p.specialty:""),p.id===barberId,()=>{barberId=p.id;slot=null;drawClient();loadSlots()})));
+  $("pros").replaceChildren(...professionals.map(p=>chip(p.name+(p.specialty?" · "+p.specialty:""),p.id===barberId,()=>{barberId=p.id;slot=null;if(!clientDays().includes(day))day=clientDays()[0]||null;drawClient();if(day)loadSlots();else $("slots").textContent="Este profesional todavía no configuró sus días de atención."})));
   $("servs").replaceChildren(...shop.services.map(s=>chip(s.name+" $"+s.price.toLocaleString("es-AR"),s.id===serv,()=>{serv=s.id;drawClient()})));
   $("days").replaceChildren(...clientDays().map(d=>chip(date(d),d===day,()=>{day=d;slot=null;drawClient();loadSlots()})));
 }
