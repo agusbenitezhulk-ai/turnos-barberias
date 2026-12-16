@@ -137,3 +137,8 @@ migración aditiva, porque la columna se mantiene nullable hasta completar el
 cutover.
 
 Cambio realizado solo en el SQL versionado de la rama; no aplicado a Supabase.
+
+
+## Direct table exposure recheck (2026-12-16, read-only)
+
+A live privilege query confirmed that `anon` and `authenticated` have no `USAGE` privilege on schema `barber`, and neither role has direct `SELECT` privilege on `barber.bookings` or `barber.shops`. This supports the current model in which browser access goes through schema-qualified RPCs rather than direct table reads. The PostgREST exposed-schema setting was not returned by the SQL session, so this does not replace checking the dashboard's Data API schema configuration. No production privileges or data were changed.
