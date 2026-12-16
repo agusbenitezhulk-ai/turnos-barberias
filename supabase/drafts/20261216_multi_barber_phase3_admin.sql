@@ -433,6 +433,12 @@ begin
     seen_days := array_append(seen_days, day_no);
   end loop;
 
+  -- Exclusive configuration lock coordinates professional creation/edits with
+  -- slot_min changes; bookings acquire the matching shared lock first.
+  perform pg_advisory_xact_lock(
+    hashtextextended('barber-shop-config:' || s.id::text, 0)
+  );
+
   if p_barber_id is null then
     insert into barber.barbers (shop_id, name, specialty, active)
     values (s.id, btrim(p_name), coalesce(btrim(p_specialty), ''), coalesce(p_active, true))
