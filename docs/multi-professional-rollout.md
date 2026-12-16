@@ -299,3 +299,22 @@ prevalecer y el segundo intento debe fallar sin modificarla.
 La auditoría confirmó que el esquema real aún no contiene `barber_id` ni las
 tablas multi-profesional; por tanto, no hay entorno productivo donde validar
 las nuevas RPC. No se aplicó ningún cambio.
+
+
+## Validación estática automatizada
+
+Se agregó `.github/workflows/static-validation.yml` y
+`scripts/validate-static.mjs` para revisar en cada push a la rama feature y en
+pull requests hacia `main`:
+
+- Sintaxis de los scripts JavaScript inline de `index.html`.
+- IDs HTML duplicados.
+- Presencia de las RPC multi-profesional requeridas en los borradores.
+- Grant explícito de la RPC de guardado atómico.
+- Protección de calificación única.
+- Ausencia de sentencias `DROP` en las fases 2–4.
+
+El workflow quedó configurado, pero GitHub todavía no reporta una ejecución ni
+checks para los commits revisados. Por eso no se considera una validación CI
+exitosa. Esta comprobación estática tampoco sustituye parser PostgreSQL,
+pruebas de integración, navegador ni concurrencia.
