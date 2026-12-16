@@ -128,8 +128,10 @@ begin
     raise exception 'Profesional no encontrado en esta barbería';
   end if;
 
-  if p_hours is null or jsonb_typeof(p_hours) <> 'array'
-     or jsonb_array_length(p_hours) > 7 then
+  if p_hours is null or jsonb_typeof(p_hours) <> 'array' then
+    raise exception 'El horario debe ser una lista de hasta 7 días';
+  end if;
+  if jsonb_array_length(p_hours) > 7 then
     raise exception 'El horario debe ser una lista de hasta 7 días';
   end if;
 
@@ -192,8 +194,9 @@ declare
   s barber.shops := barber.auth(p_slug, p_key);
   result jsonb;
 begin
-  if p_to < p_from or p_to > p_from + 180 then
-    raise exception 'El rango de consulta no puede superar 180 días';
+  if p_from is null or p_to is null
+     or p_to < p_from or p_to > p_from + 180 then
+    raise exception 'El rango debe ser válido y no puede superar 180 días';
   end if;
   if not exists (
     select 1 from barber.barbers
