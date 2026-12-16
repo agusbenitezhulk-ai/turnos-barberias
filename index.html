@@ -248,7 +248,9 @@ $("proform").onsubmit=async e=>{
 $("blockall").onchange=()=>{$("blocktimes").hidden=$("blockall").checked};
 async function loadBlocks(){
   const id=+$("blockpro").value;if(!id){$("blocklist").replaceChildren();return}
-  const from=new Date().toISOString().slice(0,10),to=new Date(Date.now()+180*864e5).toISOString().slice(0,10);
+  // Use the shop's Argentina-local date, not the device's UTC date.
+  const from=shop.today,to=new Date(Date.parse(from+"T12:00:00Z")+180*864e5).toISOString().slice(0,10);
+  $("blockdate").min=from;
   try{
     const blocks=await rpc("barber_professional_blocks",{p_slug:SHOP,p_key:key,p_barber_id:id,p_from:from,p_to:to});
     $("blocklist").replaceChildren(...blocks.map(bl=>{
