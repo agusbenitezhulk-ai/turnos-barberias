@@ -128,6 +128,18 @@ begin
   select * into s from barber.shops where slug = p_slug;
   if not found then raise exception 'Barbería no encontrada'; end if;
 
+  -- Shared configuration lock allows concurrent bookings across professionals,
+  -- but serializes them against shop-wide slot_min changes and professional creation.
+  perform pg_advisory_xact_lock_shared(
+    hashtextextended('barber-shop-config:' || s.id::text, 0)
+  );
+
+  -- Shared configuration lock allows concurrent bookings across professionals,
+  -- but serializes them against shop-wide slot_min changes and professional creation.
+  perform pg_advisory_xact_lock_shared(
+    hashtextextended('barber-shop-config:' || s.id::text, 0)
+  );
+
   select * into pr
   from barber.barbers
   where id = p_barber_id and shop_id = s.id and active
