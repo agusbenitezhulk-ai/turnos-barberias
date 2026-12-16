@@ -266,10 +266,7 @@ begin
     end if;
     if exists (
       select 1 from barber.bookings bk
-      join barber.shops sh on sh.id = bk.shop_id
       where bk.barber_id = p_barber_id and bk.day = p_date and not bk.cancelled
-        and bk.slot < sh.closes
-        and bk.slot + make_interval(mins => sh.slot_min) > sh.opens
     ) then
       raise exception 'No se puede bloquear el día: ya hay turnos reservados';
     end if;
