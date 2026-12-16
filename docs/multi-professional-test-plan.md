@@ -106,6 +106,7 @@ After applying phases 2 and 3 in development, verify:
 | F18 | Add two overlapping blocks for the same professional/date | Availability remains unavailable for the union of both blocks; duplicate blocks must not expose a blocked slot. |
 | F19 | Deactivate the default professional while another professional remains active | Legacy booking and availability RPCs route to the lowest-ID remaining active professional. |
 | F20 | Deactivate the only active professional | Public professional list is empty; legacy and professional-specific booking attempts fail safely. |
+| F21 | Create a new professional | The form defaults to the shop's existing days and opening/closing times; the owner can adjust them before saving. |
 
 | ID | Session A | Session B | Expected result |
 | --- | --- | --- | --- |
