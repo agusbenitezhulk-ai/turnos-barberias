@@ -125,3 +125,35 @@ completa: revisar también cualquier escritura mediante SQL dinámico, triggers,
 jobs o integraciones externas. La consulta no modifica datos. No preparar ni
 ejecutar el reemplazo del índice global hasta que todos los escritores hayan
 sido revisados y las pruebas de concurrencia pasen.
+
+## Compatibilidad de RPC legacy — Fase 4 (borrador)
+
+Se agregó `supabase/drafts/20261216_multi_barber_phase4_legacy_compat.sql`.
+Está pensado para aplicarse solo en una base de desarrollo después de las fases
+1–3. Reemplaza manteniendo firmas/retornos las RPC legacy `barber_slots`,
+`barber_free`, `barber_book`, `barber_add` y `barber_create`.
+
+- Los clientes antiguos que no envían profesional se dirigen al profesional
+  activo de menor ID (el profesional principal inicial).
+- Las reservas antiguas nuevas ya insertan explícitamente `barber_id`.
+- Las barberías nuevas creadas por el onboarding legacy reciben profesional
+  principal y horario semanal inicial.
+- No se cambia ni elimina el índice global legacy; todavía no hay simultaneidad
+  entre profesionales para el mismo horario.
+- `barber_save` queda pendiente de una decisión específica: sincronizar el
+  horario global antiguo con un profesional sin pisar agendas individuales.
+- Cancelación y calificación solo actualizan reservas existentes; no crean
+  reservas ni cambian su asignación.
+
+### Pruebas obligatorias para fase 4
+
+1. Cliente antiguo: slots, reserva y token devuelto; confirmar que la reserva
+   queda asignada al profesional principal.
+2. Panel antiguo: disponibilidad y carga manual; confirmar el mismo mapeo.
+3. Alta de barbería antigua: comprobar profesional principal y días/horarios.
+4. Sin profesionales activos: las RPC legacy deben rechazar la reserva y no
+   insertar datos.
+5. Cliente nuevo: reserva explícita para A y B; antes del cutover, el índice
+   global debe seguir bloqueando el mismo inicio de turno.
+6. Cancelación/calificación de reservas históricas y regresión de contratos.
+7. Revisar grants/ACL reales después de `CREATE OR REPLACE`; no asumir permisos.
