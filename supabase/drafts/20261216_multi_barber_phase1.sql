@@ -53,9 +53,14 @@ create index barber_blocks_barber_date_idx
 alter table barber.bookings
   add column barber_id bigint;
 
+-- Enforce shop ownership at the database layer: a booking cannot point
+-- to a professional belonging to a different shop, even if a future RPC
+-- accidentally omits its shop-scoping predicate.
 alter table barber.bookings
-  add constraint bookings_barber_id_fkey
-  foreign key (barber_id) references barber.barbers(id) on delete restrict;
+  add constraint bookings_shop_barber_fkey
+  foreign key (shop_id, barber_id)
+  references barber.barbers(shop_id, id)
+  on delete restrict;
 
 -- Create one initial professional per existing shop.
 insert into barber.barbers (shop_id, name, specialty)
