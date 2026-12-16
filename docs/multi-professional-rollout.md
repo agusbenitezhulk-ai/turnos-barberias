@@ -257,3 +257,15 @@ global legado sigue vigente en la base conectada y en el plan de despliegue.
 - La RPC de calificación legacy se ajusta en el borrador de fase 4 para aceptar solo la primera calificación (`stars IS NULL`).
 - Los tokens siguen siendo credenciales bearer: quien posea el UUID puede consultar el turno y ejecutar las acciones permitidas. `barber_mine` limita la consulta a los primeros 20 tokens y filtra por slug y reservas no canceladas.
 - Estas correcciones son borradores. No se aplicaron a producción ni se probaron contra PostgreSQL; ejecutar F30–F31 en una base descartable antes del despliegue.
+
+## Auditoría de escritores y concurrencia (2026-12-16)
+
+- Se inventariaron las funciones públicas de producción que escriben en `barber.bookings`: `barber_book`, `barber_add`, `barber_cancel`, `barber_client_cancel` y `barber_rate`. No se encontraron triggers de usuario en `barber.bookings`.
+- Las dos funciones que crean reservas en producción todavía escriben sin `barber_id`; esto es consistente con que producción aún no recibió la fase 1. En la fase 4 propuesta, `barber_book` y `barber_add` asignan el profesional principal y bloquean su fila antes de validar disponibilidad e insertar.
+- Las rutas nuevas `barber_book_for` y `barber_add_for` también bloquean la fila del profesional antes de validar e insertar. Cambios de agenda y creación/eliminación de bloqueos usan el mismo bloqueo por profesional.
+- `barber_cancel` y `barber_client_cancel` solo cancelan; no crean reservas ni pueden causar doble asignación. Una cancelación concurrente puede hacer que una consulta de disponibilidad sea conservadora y rechace un slot que acaba de liberarse, pero no genera solapamiento.
+- El índice actual en producción es global: `UNIQUE (shop_id, day, slot) WHERE NOT cancelled`. Es el freno que impide simultaneidad entre profesionales distintos. No se debe sustituir hasta tener desplegadas todas las funciones escritoras compatibles y pasar pruebas de concurrencia.
+- El índice de destino deberá ser `UNIQUE (shop_id, barber_id, day, slot) WHERE NOT cancelled`, precedido por preflight que compruebe cero `barber_id IS NULL`, cero referencias cruzadas de shop, y cero duplicados activos por profesional/día/hora. La unicidad exacta por inicio no reemplaza las comprobaciones de solapamiento de duración que realizan las RPC.
+- Auditoría de producción: el índice global existe; la tabla no tiene triggers de usuario y solo `postgres` tiene grants directos de tabla observados. El esquema de producción aún no tiene `barber_id`, por lo que no se ejecutó ninguna prueba de las RPC multi-profesional.
+- La validación de agenda atómica ahora rechaza explícitamente valores JSON nulos o de tipo incorrecto en día/horarios antes de modificar filas.
+- No se creó script de cutover ni se modificó producción: sin PostgreSQL de prueba no es seguro simular transacciones, locks, índices y carreras.
