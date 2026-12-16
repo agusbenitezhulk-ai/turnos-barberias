@@ -23,9 +23,13 @@ for (const [index, source] of scripts.entries()) {
   }
 }
 
+const phase1 = read("supabase/drafts/20261216_multi_barber_phase1.sql");
 const phase2 = read("supabase/drafts/20261216_multi_barber_phase2_rpcs.sql");
 const phase3 = read("supabase/drafts/20261216_multi_barber_phase3_admin.sql");
 const phase4 = read("supabase/drafts/20261216_multi_barber_phase4_legacy_compat.sql");
+if (!/foreign key \\(shop_id, barber_id\\)\\s+references barber\\.barbers\\(shop_id, id\\)/i.test(phase1)) {
+  errors.push("Falta la FK compuesta que impide reservas con profesionales de otra barbería.");
+}
 const required = [
   ["barber_slots_for", phase2],
   ["barber_free_for", phase2],
