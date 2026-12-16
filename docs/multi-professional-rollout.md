@@ -157,3 +157,26 @@ Está pensado para aplicarse solo en una base de desarrollo después de las fase
    global debe seguir bloqueando el mismo inicio de turno.
 6. Cancelación/calificación de reservas históricas y regresión de contratos.
 7. Revisar grants/ACL reales después de `CREATE OR REPLACE`; no asumir permisos.
+
+### Hallazgos de auditoría de RPC legacy (solo lectura)
+
+Se inspeccionaron las definiciones instaladas en Supabase mediante consultas
+SELECT, sin modificar la base:
+
+- Los dos escritores que insertan turnos por las rutas antiguas son
+  `barber_book` y `barber_add`; ambos insertaban sin `barber_id`.
+- `barber_create` crea barberías y el servicio inicial, pero no crea el
+  profesional ni su horario. Fase 4 incorpora ese alta para nuevas barberías.
+- `barber_cancel`, `barber_client_cancel` y `barber_rate` actualizan turnos
+  existentes; no insertan ni cambian su asignación.
+- `barber_save` cambia los horarios generales de la barbería, no las horas
+  individuales. Su sincronización con agendas profesionales sigue pendiente
+  para evitar sobrescribir horarios personalizados.
+- Las RPC legacy consultadas tienen EXECUTE concedido a `anon` y
+  `authenticated`. Es coherente con el flujo público actual, pero exige revisar
+  validación interna, rate limiting y exposición antes del lanzamiento.
+- No se debe asumir que la lista de funciones detecta SQL dinámico o escritores
+  externos; revisar triggers, jobs e integraciones durante la validación final.
+
+Esta auditoría fue de solo lectura sobre el proyecto Supabase conectado.
+No se aplicaron fases, no se alteraron permisos ni se modificaron reservas.
