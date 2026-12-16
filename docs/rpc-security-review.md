@@ -66,3 +66,22 @@ No ACL change has been applied to production. Before any deployment, confirm
 that integrations do not require authenticated access, verify the draft ACLs
 in development, and review Supabase advisor results. Legacy RPC ACLs remain
 unchanged in the current draft.
+
+## Advisor recheck (2026-12-16)
+
+The live Supabase security advisor still reports 14 legacy `SECURITY DEFINER`
+functions executable by both `anon` and `authenticated`. This includes
+public booking, token-based customer actions and owner-key RPCs. The `anon`
+access is required by the current browser app; the `authenticated` grants are
+not used by the inspected frontend and should be considered for revocation
+only after checking external clients. No ACL changes were made.
+
+The advisor also reports four RLS-enabled tables in the private `barber`
+schema with no policies (`admins`, `bookings`, `services`, `shops`). These
+tables are accessed by the app through schema-qualified `SECURITY DEFINER`
+RPCs; before changing policies or grants, verify that the schema is not
+exposed and that no direct table grants exist. The advisor item is informational,
+not evidence that those rows are currently public.
+
+The new atomic profile-and-hours RPC and one-time rating change exist only in
+the branch drafts. They are not present in production.
