@@ -150,6 +150,7 @@ const svcRow=s=>{const d=el("div","",{className:"svc"});d.dataset.id=s.id||"";
 async function openPanel(){
   const p=await rpc("barber_panel",{p_slug:SHOP,p_key:key});
   p.bookings=await rpc("barber_professional_bookings_panel",{p_slug:SHOP,p_key:key});
+  panelBookings=p.bookings||[];
   $("login").hidden=true;$("panel").hidden=false;$("title").textContent=p.name;drawPanel(p);
   $("cname").value=p.name;$("cpromo").value=p.promo;$("cmin").value=p.slot_min;
   $("csvc").replaceChildren(...p.services.map(svcRow));
