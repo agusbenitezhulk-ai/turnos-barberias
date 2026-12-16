@@ -142,7 +142,7 @@ function drawPanel(p){
     if(b.phone)row.append(el("a","Recordar por WhatsApp",{className:"btn",target:"_blank",rel:"noopener",href:wa(b.phone,`Hola ${b.client}, te esperamos el ${date(b.day)} a las ${b.slot} en ${p.name} (${b.service}). Si no podés venir, avisanos.`)}));
     row.append(el("button","Cancelar turno",{type:"button",onclick:async e=>{const t=e.target;if(t.dataset.ok!=="1"){t.dataset.ok="1";t.textContent="Tocá otra vez para cancelar";return}
         try{await rpc("barber_cancel",{p_slug:SHOP,p_key:key,p_id:b.id});await openPanel();say("Turno cancelado.")}catch(x){say(x.message)}}}));
-    box.append(el("strong",date(b.day)+" · "+b.slot),el("div",b.client+" · "+b.service),row);return box}));
+    box.append(el("strong",date(b.day)+" · "+b.slot),el("div",b.client+" · "+b.service),el("div",b.barber_name||"Profesional sin asignar"),row);return box}));
   if(!p.bookings.length)$("list").textContent="Todavía no hay turnos. Compartí el link de reservas.";
 }
 const svcRow=s=>{const d=el("div","",{className:"svc"});d.dataset.id=s.id||"";
@@ -150,6 +150,7 @@ const svcRow=s=>{const d=el("div","",{className:"svc"});d.dataset.id=s.id||"";
   d.append(n,p,el("button","Quitar",{type:"button",onclick:()=>d.remove()}));return d};
 async function openPanel(){
   const p=await rpc("barber_panel",{p_slug:SHOP,p_key:key});
+  p.bookings=await rpc("barber_professional_bookings_panel",{p_slug:SHOP,p_key:key});
   $("login").hidden=true;$("panel").hidden=false;$("title").textContent=p.name;drawPanel(p);
   $("cname").value=p.name;$("cpromo").value=p.promo;$("copen").value=p.opens;$("cclose").value=p.closes;$("cmin").value=p.slot_min;
   $("cdays").replaceChildren(...DN.map((n,i)=>{const l=el("label",""),c=el("input","",{type:"checkbox",value:i,checked:p.days.includes(i)});l.append(c," "+n);return l}));
