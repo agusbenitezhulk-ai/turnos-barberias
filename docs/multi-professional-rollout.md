@@ -220,3 +220,24 @@ SECURITY DEFINER accesibles por anon y authenticated. La aplicación web usa
 el rol anon; no se revocaron permisos. Cualquier reducción de ACL debe
 confirmar primero que no existan integraciones externas que dependan de
 authenticated y probarse en desarrollo.
+
+## Límites de reserva y permisos de RPC (revisión adicional)
+
+- Las rutas públicas nuevas y legacy que crean reservas ahora usan el mismo
+  advisory transaction lock por barbería antes de comprobar los límites de
+  máximo 2 turnos futuros por teléfono y 20 reservas por hora. Esto evita que
+  reservas concurrentes en profesionales distintos superen esos límites.
+  El bloqueo es breve y se libera al terminar la transacción; serializa los
+  inserts públicos del mismo local, no las agendas completas.
+- Las fases 2 y 3 ahora revocan explícitamente EXECUTE de `PUBLIC` y
+  `authenticated` en las nuevas RPC, y conceden EXECUTE a `anon` y
+  `service_role`. Las funciones legacy mantienen sus ACL existentes.
+- Se agregó `docs/multi-professional-test-plan.md` con escenarios funcionales,
+  concurrencia, corte de índice, permisos y rollback. Es una especificación;
+  todavía no se ejecutó contra PostgreSQL.
+- La función de carga manual no aplica los límites antiabuso de reservas
+  públicas, como ocurre con la carga manual legacy; sí conserva validación de
+  horario y bloqueo por profesional.
+
+No se habilita aún la simultaneidad entre profesionales. El índice único
+global legado sigue vigente en la base conectada y en el plan de despliegue.
