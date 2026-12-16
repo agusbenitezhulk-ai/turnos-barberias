@@ -147,3 +147,18 @@ frontend but still require browser and database integration tests.
 - C16 — Cancelación concurrente: si un turno se cancela mientras otro cliente consulta disponibilidad, el resultado puede ser conservador; nunca debe permitir dos reservas solapadas.
 - C17 — Simultaneidad entre profesionales: después del reemplazo del índice global, dos reservas en el mismo shop/día/hora con profesionales distintos deben poder confirmarse.
 - F32 — Agenda JSON nula/malformada: enviar `day_of_week: null`, `opens: null` o `closes: null`; la RPC debe rechazar la operación y conservar intacta la agenda anterior.
+
+
+## Token y calificación: pruebas de seguridad adicionales
+
+| ID | Escenario | Resultado esperado |
+| --- | --- | --- |
+| F33 | Consultar con token UUID válido de otra barbería | No se devuelve ningún dato; el slug limita la consulta al local solicitado. |
+| F34 | Calificar dos veces el mismo turno pasado | El primer valor queda guardado; el segundo intento se rechaza y no lo sobrescribe. |
+| F35 | Cancelar un turno futuro y volver a consultar con el mismo token | El turno cancelado deja de aparecer en la lista activa. |
+| F36 | Intentar cancelar con token inválido, desconocido o de otro turno | No se modifica ninguna reserva ni se revela información. |
+| C18 | Dos sesiones califican simultáneamente el mismo turno con valores distintos | Exactamente una actualización tiene éxito; la calificación guardada no cambia después. |
+
+Estado: especificaciones añadidas, no ejecutadas. En producción la definición
+actual de `barber_rate` aún permite sobrescribir `stars`; F34/C18 requieren
+aplicar primero el borrador fase 4 en una base descartable.
