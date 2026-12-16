@@ -127,6 +127,7 @@ declare
   day_no integer;
   open_time time;
   close_time time;
+  active_days integer := 0;
   seen_days integer[] := array[]::integer[];
 begin
   -- Use the same per-professional lock as booking/block creation so a schedule
@@ -142,8 +143,8 @@ begin
   if p_hours is null or jsonb_typeof(p_hours) <> 'array' then
     raise exception 'El horario debe ser una lista de hasta 7 días';
   end if;
-  if jsonb_array_length(p_hours) > 7 then
-    raise exception 'El horario debe ser una lista de hasta 7 días';
+  if jsonb_array_length(p_hours) < 1 or jsonb_array_length(p_hours) > 7 then
+    raise exception 'Configurá al menos un día y como máximo siete';
   end if;
 
   for item in select value from jsonb_array_elements(p_hours)
@@ -151,7 +152,8 @@ begin
     if jsonb_typeof(item) <> 'object'
        or not (item ? 'day_of_week')
        or not (item ? 'opens')
-       or not (item ? 'closes') then
+       or not (item ? 'closes')
+       or (item ? 'active' and jsonb_typeof(item->'active') <> 'boolean') then
       raise exception 'Cada día requiere day_of_week, opens y closes';
     end if;
 
@@ -166,8 +168,17 @@ begin
       raise exception 'La hora de cierre debe ser posterior a la apertura';
     end if;
 
+    if coalesce((item->>'active')::boolean, true) then
+      active_days := active_days + 1;
+    end if;
+    if coalesce((item->>'active')::boolean, true) then
+      active_days := active_days + 1;
+    end if;
     seen_days := array_append(seen_days, day_no);
   end loop;
+  if active_days = 0 then
+    raise exception 'El profesional debe tener al menos un día activo';
+  end if;
 
   -- Validation is complete before replacing any existing rows.
   delete from barber.barber_weekly_hours where barber_id = p_barber_id;
@@ -425,7 +436,8 @@ begin
     end if;
     if jsonb_typeof(item->'day_of_week') <> 'number'
        or jsonb_typeof(item->'opens') <> 'string'
-       or jsonb_typeof(item->'closes') <> 'string' then
+       or jsonb_typeof(item->'closes') <> 'string'
+       or (item ? 'active' and jsonb_typeof(item->'active') <> 'boolean') then
       raise exception 'Día y horarios deben tener formatos válidos';
     end if;
     day_no := (item->>'day_of_week')::integer;
@@ -439,6 +451,9 @@ begin
     end if;
     seen_days := array_append(seen_days, day_no);
   end loop;
+  if active_days = 0 then
+    raise exception 'El profesional debe tener al menos un día activo';
+  end if;
 
   -- Exclusive configuration lock coordinates professional creation/edits with
   -- slot_min changes; bookings acquire the matching shared lock first.
