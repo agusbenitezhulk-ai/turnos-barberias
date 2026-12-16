@@ -81,3 +81,32 @@ start. Blocks are scoped to the professional and date.
   cross-shop ID attempts, invalid schedules, invalid blocks, inactive professionals,
   and concurrent booking attempts.
 - Test daylight/timezone behavior, slot duration, and overlap handling before release.
+
+## Revisión técnica previa a pruebas (2026-12-16)
+
+### Hallazgos que bloquean el corte a producción
+
+- El índice parcial legado `barber.bookings_slot` sigue siendo único por `(shop_id, day, slot)`. Mientras exista, no se pueden reservar dos profesionales de la misma barbería para el mismo inicio de turno. No eliminarlo hasta migrar todos los escritores legacy y completar pruebas de regresión.
+- Las RPC nuevas serializan escrituras por fila de profesional (`SELECT ... FOR UPDATE`). La simultaneidad entre profesionales solo se habilita al sustituir el índice legado y confirmar que **todos** los escritores asignan `barber_id` y respetan el mismo bloqueo.
+- Las RPC de fase 2 generan slots con el tamaño global `shops.slot_min`. Si en el futuro se habilitan duraciones distintas por servicio, habrá que cambiar el algoritmo de solapamiento para usar la duración real de cada servicio.
+- La reserva del cliente devuelve un token, pero el frontend actual no lo conserva. Esto no bloquea la asignación multi-profesional, pero deja pendiente recuperar/cancelar/valorar desde el flujo del cliente.
+
+### Protocolo de concurrencia requerido (en base descartable, nunca en producción)
+
+1. Aplicar fases 1, 2 y 3 en una base de desarrollo con datos sintéticos.
+2. Crear dos profesionales A y B con el mismo horario, un servicio activo y una fecha futura habilitada.
+3. Antes del cutover del índice, verificar que el intento de reservar mismo día/hora para B cuando A ya tiene ese slot falla por el índice legado. Este resultado es esperado.
+4. En una rama de prueba separada, sustituir el índice global por el índice parcial `(shop_id, barber_id, day, slot) WHERE NOT cancelled`, únicamente después de migrar todos los escritores.
+5. Ejecutar dos llamadas concurrentes a `barber_book_for`: A y B, mismo día/hora. Deben terminar ambas correctamente y producir dos reservas con distinto `barber_id`.
+6. Ejecutar dos llamadas concurrentes a `barber_book_for` para A, mismo día/hora. Solo una debe tener éxito; la otra debe recibir “Ese horario ya no está disponible” o conflicto equivalente.
+7. Repetir las pruebas contra `barber_add_for` y probar una reserva pública concurrente con una carga manual para el mismo profesional.
+8. Probar bloqueos completos/parciales, días sin horario, profesional desactivado, IDs de otro comercio, reservas canceladas y reservas históricas.
+9. Ejecutar pruebas de regresión de todas las RPC legacy y revisar advisors de seguridad antes del release.
+
+### Estado de validación
+
+- Repositorio y rama inspeccionados; los cinco archivos de las fases 1–3 están presentes.
+- Revisión estática de los contratos frontend/RPC completada.
+- No se ejecutó SQL en Supabase; las funciones todavía no se han probado en PostgreSQL.
+- No se ejecutaron pruebas concurrentes reales: requieren dos sesiones contra una base de desarrollo.
+- No se modificó `main`, producción ni reservas reales.
