@@ -103,7 +103,7 @@ After applying phases 2 and 3 in development, verify:
 | F15 | Change a professional's weekly hours after future bookings already exist | Existing bookings remain unchanged; the schedule update must not silently cancel or move them. The owner UI should make any now-out-of-hours bookings visible for manual resolution. |
 | F16 | Save weekly hours with an invalid `active` value or malformed time | The RPC rejects the entire change; the previously saved weekly schedule remains intact. |
 | F17 | Add a partial block outside the professional's opening hours | The block may be stored, but it must not create availability or alter existing bookings. |
-| F18 | Add two overlapping blocks for the same professional/date | Availability remains unavailable for the union of both blocks; duplicate blocks must not expose a blocked slot. |
+| F18 | Add two overlapping blocks for the same professional/date (partial/partial, full-day/partial, partial/full-day) | The second overlapping block is rejected; non-overlapping partial blocks on the same date are accepted. |
 | F19 | Deactivate the default professional while another professional remains active | Legacy booking and availability RPCs route to the lowest-ID remaining active professional. |
 | F20 | Deactivate the only active professional | Public professional list is empty; legacy and professional-specific booking attempts fail safely. |
 | F21 | Create a new professional | The form defaults to the shop's existing days and opening/closing times; the owner can adjust them before saving. |
