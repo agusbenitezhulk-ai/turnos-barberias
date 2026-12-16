@@ -299,6 +299,22 @@ begin
     end if;
   end if;
 
+  -- Reject overlapping blocks as well as booking conflicts. This keeps the
+  -- calendar unambiguous for full-day and partial-day unavailability.
+  if exists (
+    select 1
+    from barber.barber_blocks bl
+    where bl.barber_id = p_barber_id
+      and bl.block_date = p_date
+      and (
+        coalesce(p_all_day, false)
+        or bl.all_day
+        or (bl.starts_at < p_ends_at and bl.ends_at > p_starts_at)
+      )
+  ) then
+    raise exception 'Ese bloqueo se superpone con otro bloqueo existente';
+  end if;
+
   insert into barber.barber_blocks (
     barber_id, block_date, all_day, starts_at, ends_at, reason
   )
