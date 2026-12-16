@@ -351,6 +351,33 @@ begin
 end
 $function$;
 
+-- Client ratings are one-time: a bearer token can set stars once, but cannot
+-- overwrite a previously submitted rating.
+create or replace function public.barber_rate(
+  p_token uuid,
+  p_stars integer
+)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+begin
+  if p_stars is null or p_stars not between 1 and 5 then
+    raise exception 'Elegí de 1 a 5 estrellas';
+  end if;
+  update barber.bookings
+  set stars = p_stars
+  where token = p_token
+    and not cancelled
+    and stars is null
+    and day + slot <= now() at time zone 'America/Argentina/Buenos_Aires';
+  if not found then
+    raise exception 'El turno no se puede calificar o ya fue calificado';
+  end if;
+end
+$function$;
+
 commit;
 
 -- Fase 4 completa: incluye compatibilidad legacy para reservas, onboarding
