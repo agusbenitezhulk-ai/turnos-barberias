@@ -265,6 +265,90 @@ begin
 end
 $function$;
 
+
+-- Legacy shop settings: preserve profile/service editing without overwriting
+-- per-professional schedules. opens/closes/days remain accepted in the JSON
+-- payload for old clients, but are intentionally no longer written.
+create or replace function public.barber_save(
+  p_slug text,
+  p_key text,
+  p jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  s barber.shops := barber.auth(p_slug, p_key);
+  v jsonb;
+  service_id bigint;
+  slot_minutes integer;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then
+    raise exception 'Configuración inválida';
+  end if;
+  if length(trim(coalesce(p->>'name', ''))) not between 2 and 60
+     or length(coalesce(p->>'promo', '')) > 160
+     or length(coalesce(p->>'descr', '')) > 400 then
+    raise exception 'Revisá el nombre, la promo y la descripción';
+  end if;
+  if jsonb_typeof(p->'services') <> 'array' then
+    raise exception 'La lista de servicios es inválida';
+  end if;
+
+  slot_minutes := (p->>'slot_min')::integer;
+  if slot_minutes < 10 or slot_minutes > 240 then
+    raise exception 'Los minutos por turno deben estar entre 10 y 240';
+  end if;
+
+  update barber.shops
+  set name = trim(p->>'name'),
+      promo = trim(coalesce(p->>'promo', '')),
+      descr = coalesce(nullif(trim(p->>'descr'), ''), descr),
+      photo = coalesce(p->>'photo', photo),
+      slot_min = slot_minutes
+  where id = s.id;
+
+  update barber.services set active = false where shop_id = s.id;
+
+  for v in select value from jsonb_array_elements(p->'services')
+  loop
+    if jsonb_typeof(v) <> 'object'
+       or length(trim(coalesce(v->>'name', ''))) not between 2 and 60
+       or (v->>'price') is null
+       or (v->>'price') !~ '^[0-9]{1,9}
+-- Intentionally not replaced in this phase:
+-- * barber_save: updates shop profile/services, not bookings. A separate
+--   compatibility decision is needed for mapping legacy shop-wide hours onto
+--   individual professional schedules without overwriting custom schedules.
+-- * barber_cancel / barber_client_cancel / barber_rate: update existing rows
+--   only and do not create bookings or change their professional assignment.
+-- * barber_panel: legacy response contract remains unchanged; the migrated
+--   frontend uses barber_professional_bookings_panel.
+--
+-- Before release, verify actual function ACLs and all call paths in development.
+-- Then test legacy and *_for RPCs together, including concurrent booking attempts.
+ then
+      raise exception 'Revisá el nombre y el precio de cada servicio';
+    end if;
+
+    if v->>'id' is null or v->>'id' = '' then
+      insert into barber.services(shop_id, name, price)
+      values(s.id, trim(v->>'name'), (v->>'price')::integer);
+    else
+      service_id := (v->>'id')::bigint;
+      update barber.services
+      set name = trim(v->>'name'), price = (v->>'price')::integer, active = true
+      where id = service_id and shop_id = s.id;
+      if not found then
+        raise exception 'Servicio no encontrado en esta barbería';
+      end if;
+    end if;
+  end loop;
+end
+$function$;
+
 commit;
 
 -- Intentionally not replaced in this phase:
