@@ -122,3 +122,18 @@ Controles operativos recomendados:
 
 La consulta fue de solo lectura. No se modificaron funciones, ACL, reservas ni
 datos de producción.
+
+
+## Integridad referencial profesional–barbería (borrador, 2026-12-16)
+
+La revisión estática detectó que la primera versión de fase 1 referenciaba
+`barber.barbers(id)` desde `bookings.barber_id`, pero no imponía en la base
+que `bookings.shop_id` coincidiera con el local dueño del profesional.
+Se cambió el borrador a una FK compuesta
+`(shop_id, barber_id) -> barbers(shop_id, id)`. Esto hace que PostgreSQL
+rechace una asignación cruzada aunque una futura RPC omita accidentalmente el
+filtro por barbería. La restricción permite `barber_id IS NULL` durante la
+migración aditiva, porque la columna se mantiene nullable hasta completar el
+cutover.
+
+Cambio realizado solo en el SQL versionado de la rama; no aplicado a Supabase.
