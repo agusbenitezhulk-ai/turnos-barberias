@@ -298,7 +298,7 @@ begin
   end if;
 
   slot_minutes := (p->>'slot_min')::integer;
-  if slot_minutes < 10 or slot_minutes > 240 then
+  if slot_minutes is null or slot_minutes < 10 or slot_minutes > 240 then
     raise exception 'Los minutos por turno deben estar entre 10 y 240';
   end if;
 
