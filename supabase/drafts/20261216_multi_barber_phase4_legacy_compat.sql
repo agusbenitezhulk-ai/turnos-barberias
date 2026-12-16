@@ -327,9 +327,9 @@ begin
        or (v->>'price') is null
        or (v->>'price') !~ '^[0-9]{1,9}
 -- Intentionally not replaced in this phase:
--- * barber_save: updates shop profile/services, not bookings. A separate
---   compatibility decision is needed for mapping legacy shop-wide hours onto
---   individual professional schedules without overwriting custom schedules.
+-- * barber_save is replaced above: profile/services and global slot length
+--   remain editable, while legacy shop-wide days/opens/closes are ignored so
+--   individual professional schedules cannot be overwritten.
 -- * barber_cancel / barber_client_cancel / barber_rate: update existing rows
 --   only and do not create bookings or change their professional assignment.
 -- * barber_panel: legacy response contract remains unchanged; the migrated
