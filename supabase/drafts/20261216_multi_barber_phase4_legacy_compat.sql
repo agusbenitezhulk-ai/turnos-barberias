@@ -121,6 +121,12 @@ begin
     raise exception 'Revisá tu nombre y WhatsApp';
   end if;
 
+  -- Keep the legacy per-shop and per-phone booking limits race-safe when
+  -- new and legacy clients book different professionals at the same time.
+  perform pg_advisory_xact_lock(
+    hashtextextended('barber-public-booking:' || s.id::text, 0)
+  );
+
   if (
     select count(*) from barber.bookings
     where shop_id = s.id
