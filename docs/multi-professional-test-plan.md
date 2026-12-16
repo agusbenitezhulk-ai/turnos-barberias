@@ -162,3 +162,19 @@ frontend but still require browser and database integration tests.
 Estado: especificaciones añadidas, no ejecutadas. En producción la definición
 actual de `barber_rate` aún permite sobrescribir `stars`; F34/C18 requieren
 aplicar primero el borrador fase 4 en una base descartable.
+
+
+## Rollback and recovery tests
+
+| ID | Scenario | Expected result |
+| --- | --- | --- |
+| R01 | Phase 1 backfill in disposable DB | Booking count and all existing booking fields remain identical; only `barber_id` is populated. |
+| R02 | Phase 1 preflight detects null/cross-shop assignments | Release aborts; no index cutover is attempted. |
+| R03 | New index build fails while legacy index remains | Legacy protection remains active; old application path continues to work. |
+| R04 | Application rollback after additive phases | Previous frontend/RPC path works while additive schema remains inert; bookings are not deleted or rewritten. |
+| R05 | Rollback after parallel bookings have been accepted | Booking writers are paused; cross-professional same-slot collisions are identified and manually resolved before recreating the legacy global index. |
+| R06 | Restore from pre-release backup into isolated project | Booking count, tokens, cancellation state and stable booking fields reconcile with the pre-release snapshot. |
+| R07 | Legacy index recreation attempted while collisions remain | Operation is blocked/fails safely; no automatic appointment cancellation or deletion is performed. |
+
+All R01–R07 are specifications only and must be rehearsed against a disposable
+database using the same PostgreSQL major version before production approval.
