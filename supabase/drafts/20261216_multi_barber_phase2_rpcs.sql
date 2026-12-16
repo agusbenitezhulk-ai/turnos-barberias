@@ -122,7 +122,7 @@ as $function$
 declare
   s barber.shops;
   t uuid;
-  ph text := regexp_replace(coalesce(p_phone, ''), '\\D', '', 'g');
+  ph text := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
   pr barber.barbers;
 begin
   select * into s from barber.shops where slug = p_slug;
@@ -201,7 +201,7 @@ set search_path to ''
 as $function$
 declare
   s barber.shops := barber.auth(p_slug, p_key);
-  ph text := regexp_replace(coalesce(p_phone, ''), '\\D', '', 'g');
+  ph text := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
   pr barber.barbers;
 begin
   select * into pr
