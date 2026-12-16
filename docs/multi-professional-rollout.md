@@ -30,7 +30,8 @@ All calls use the existing RPC endpoint and the shop's private key.
 | `barber_professionals_public` | Public list of active professionals for customer selection | JSON array |
 | `barber_professionals_panel` | List professionals and weekly hours | JSON array |
 | `barber_professional_bookings_panel` | Owner agenda with assigned professional names | JSON array |
-| `barber_professional_save` | Create/update a professional | bigint ID |
+| `barber_professional_save` | Edit/activate/deactivate an existing professional (creation rejected) | bigint ID |
+| `barber_professional_save_with_hours` | Create or update a professional and its full weekly schedule atomically | bigint ID |
 | `barber_professional_hours_save` | Replace one professional's weekly schedule | void |
 | `barber_professional_blocks` | List blocks in a date range | JSON array |
 | `barber_professional_block_add` | Add full-day or partial-day block | bigint ID |
@@ -261,7 +262,7 @@ global legado sigue vigente en la base conectada y en el plan de despliegue.
 
 ## Auditoría adicional de consistencia y tokens (2026-12-16)
 
-- Se incorpora `barber_professional_save_with_hours` para guardar perfil y agenda semanal en una sola transacción; el frontend deja de ejecutar dos RPC separadas.
+- Se incorpora `barber_professional_save_with_hours` para guardar perfil y agenda semanal en una sola transacción; el frontend deja de ejecutar dos RPC separadas. El RPC de edición simple rechaza `NULL` para impedir altas sin agenda.
 - La RPC de calificación legacy se ajusta en el borrador de fase 4 para aceptar solo la primera calificación (`stars IS NULL`).
 - Los tokens siguen siendo credenciales bearer: quien posea el UUID puede consultar el turno y ejecutar las acciones permitidas. `barber_mine` limita la consulta a los primeros 20 tokens y filtra por slug y reservas no canceladas.
 - Estas correcciones son borradores. No se aplicaron a producción ni se probaron contra PostgreSQL; ejecutar F30–F31 en una base descartable antes del despliegue.
