@@ -118,3 +118,22 @@ After applying phases 2 and 3 in development, verify:
 These are additional specifications only. They have not been executed. In particular,
 F15 requires the owner agenda to surface bookings that no longer fit the edited
 weekly schedule; it must never silently alter customer reservations.
+
+## Customer booking recovery and self-service
+
+| ID | Scenario | Expected result |
+| --- | --- | --- |
+| F23 | Customer books through the professional-aware flow | The RPC UUID token is stored under a shop-specific browser key and shown with a copy action only after a successful booking. |
+| F24 | Customer refreshes or reopens the same shop on the same browser | Stored tokens are loaded and active bookings appear in “Mis turnos”. |
+| F25 | Customer opens the shop on another device and pastes a valid reservation token | The matching active booking appears; tokens from another shop do not return booking details. |
+| F26 | Customer cancels a future booking from “Mis turnos” | The bearer-token cancellation RPC cancels only that booking; it disappears from the active list. |
+| F27 | Customer rates a completed booking | A 1–5 star rating is saved once the booking is in the past; future bookings cannot be rated. |
+| F28 | Customer enters a malformed or unknown recovery token | No booking details are shown and the rest of the customer's stored tokens remain usable. |
+| F29 | Customer has more than 20 stored codes | Only the newest 20 tokens are sent to the existing barber_mine RPC, matching its server-side limit. |
+
+Recovery codes are bearer credentials: anyone who obtains a code may be able to
+view the associated booking and perform the allowed customer actions. The frontend
+stores them in browser localStorage scoped by shop slug and offers manual recovery
+for another device. Clearing browser storage removes the local copy, so customers
+must retain the displayed/copied code. These behaviors are specified in the
+frontend but still require browser and database integration tests.
