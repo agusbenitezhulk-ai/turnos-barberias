@@ -1,0 +1,320 @@
+-- DRAFT ONLY — Phase 3: owner administration RPCs for professionals.
+-- Requires Phase 1 schema. Additive only: does not alter legacy RPCs/indexes/data.
+-- Do not apply to production until reviewed and tested on a development database.
+--
+-- Every owner RPC authenticates with barber.auth(slug, key), scopes IDs to the
+-- authenticated shop, and runs SECURITY DEFINER with an empty search_path.
+
+begin;
+
+-- List professionals and their weekly hours for the authenticated shop.
+create or replace function public.barber_professionals_panel(
+  p_slug text,
+  p_key text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  s barber.shops := barber.auth(p_slug, p_key);
+  result jsonb;
+begin
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', pr.id,
+        'name', pr.name,
+        'specialty', pr.specialty,
+        'active', pr.active,
+        'created_at', pr.created_at,
+        'weekly_hours', coalesce((
+          select jsonb_agg(
+            jsonb_build_object(
+              'day_of_week', wh.day_of_week,
+              'opens', to_char(wh.opens, 'HH24:MI'),
+              'closes', to_char(wh.closes, 'HH24:MI'),
+              'active', wh.active
+            ) order by wh.day_of_week
+          )
+          from barber.barber_weekly_hours wh
+          where wh.barber_id = pr.id
+        ), '[]'::jsonb)
+      ) order by pr.id
+    ),
+    '[]'::jsonb
+  )
+  into result
+  from barber.barbers pr
+  where pr.shop_id = s.id;
+
+  return result;
+end
+$function$;
+
+-- Create or edit a professional. NULL p_barber_id creates a new one.
+create or replace function public.barber_professional_save(
+  p_slug text,
+  p_key text,
+  p_barber_id bigint,
+  p_name text,
+  p_specialty text,
+  p_active boolean
+)
+returns bigint
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  s barber.shops := barber.auth(p_slug, p_key);
+  saved_id bigint;
+begin
+  if p_name is null or length(btrim(p_name)) not between 2 and 60 then
+    raise exception 'El nombre debe tener entre 2 y 60 caracteres';
+  end if;
+  if length(coalesce(p_specialty, '')) > 80 then
+    raise exception 'La especialidad no puede superar 80 caracteres';
+  end if;
+
+  if p_barber_id is null then
+    insert into barber.barbers (shop_id, name, specialty, active)
+    values (s.id, btrim(p_name), coalesce(btrim(p_specialty), ''), coalesce(p_active, true))
+    returning id into saved_id;
+  else
+    update barber.barbers
+    set name = btrim(p_name),
+        specialty = coalesce(btrim(p_specialty), ''),
+        active = coalesce(p_active, true)
+    where id = p_barber_id and shop_id = s.id
+    returning id into saved_id;
+
+    if saved_id is null then
+      raise exception 'Profesional no encontrado en esta barbería';
+    end if;
+  end if;
+
+  return saved_id;
+end
+$function$;
+
+-- Replace a professional's complete weekly schedule atomically.
+-- p_hours format: [{"day_of_week":1,"opens":"09:00","closes":"18:00","active":true}]
+-- An empty array clears the schedule. Omitted days are treated as closed.
+create or replace function public.barber_professional_hours_save(
+  p_slug text,
+  p_key text,
+  p_barber_id bigint,
+  p_hours jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  s barber.shops := barber.auth(p_slug, p_key);
+  item jsonb;
+  day_no integer;
+  open_time time;
+  close_time time;
+  seen_days integer[] := array[]::integer[];
+begin
+  if not exists (
+    select 1 from barber.barbers
+    where id = p_barber_id and shop_id = s.id
+  ) then
+    raise exception 'Profesional no encontrado en esta barbería';
+  end if;
+
+  if p_hours is null or jsonb_typeof(p_hours) <> 'array'
+     or jsonb_array_length(p_hours) > 7 then
+    raise exception 'El horario debe ser una lista de hasta 7 días';
+  end if;
+
+  for item in select value from jsonb_array_elements(p_hours)
+  loop
+    if jsonb_typeof(item) <> 'object'
+       or not (item ? 'day_of_week')
+       or not (item ? 'opens')
+       or not (item ? 'closes') then
+      raise exception 'Cada día requiere day_of_week, opens y closes';
+    end if;
+
+    day_no := (item->>'day_of_week')::integer;
+    open_time := (item->>'opens')::time;
+    close_time := (item->>'closes')::time;
+
+    if day_no < 0 or day_no > 6 or day_no = any(seen_days) then
+      raise exception 'Día inválido o repetido (usar 0 domingo a 6 sábado)';
+    end if;
+    if close_time <= open_time then
+      raise exception 'La hora de cierre debe ser posterior a la apertura';
+    end if;
+
+    seen_days := array_append(seen_days, day_no);
+  end loop;
+
+  -- Validation is complete before replacing any existing rows.
+  delete from barber.barber_weekly_hours where barber_id = p_barber_id;
+
+  for item in select value from jsonb_array_elements(p_hours)
+  loop
+    insert into barber.barber_weekly_hours (
+      barber_id, day_of_week, opens, closes, active
+    )
+    values (
+      p_barber_id,
+      (item->>'day_of_week')::smallint,
+      (item->>'opens')::time,
+      (item->>'closes')::time,
+      coalesce((item->>'active')::boolean, true)
+    );
+  end loop;
+end
+$function$;
+
+-- List date-specific blocks for one professional.
+create or replace function public.barber_professional_blocks(
+  p_slug text,
+  p_key text,
+  p_barber_id bigint,
+  p_from date,
+  p_to date
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  s barber.shops := barber.auth(p_slug, p_key);
+  result jsonb;
+begin
+  if p_to < p_from or p_to > p_from + 180 then
+    raise exception 'El rango de consulta no puede superar 180 días';
+  end if;
+  if not exists (
+    select 1 from barber.barbers
+    where id = p_barber_id and shop_id = s.id
+  ) then
+    raise exception 'Profesional no encontrado en esta barbería';
+  end if;
+
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', bl.id,
+        'date', bl.block_date,
+        'all_day', bl.all_day,
+        'starts_at', case when bl.starts_at is null then null else to_char(bl.starts_at, 'HH24:MI') end,
+        'ends_at', case when bl.ends_at is null then null else to_char(bl.ends_at, 'HH24:MI') end,
+        'reason', bl.reason
+      ) order by bl.block_date, bl.starts_at
+    ),
+    '[]'::jsonb
+  )
+  into result
+  from barber.barber_blocks bl
+  where bl.barber_id = p_barber_id
+    and bl.block_date between p_from and p_to;
+
+  return result;
+end
+$function$;
+
+-- Add a full-day or partial-day block.
+create or replace function public.barber_professional_block_add(
+  p_slug text,
+  p_key text,
+  p_barber_id bigint,
+  p_date date,
+  p_all_day boolean,
+  p_starts_at time,
+  p_ends_at time,
+  p_reason text
+)
+returns bigint
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  s barber.shops := barber.auth(p_slug, p_key);
+  new_id bigint;
+begin
+  if not exists (
+    select 1 from barber.barbers
+    where id = p_barber_id and shop_id = s.id and active
+  ) then
+    raise exception 'Profesional no disponible';
+  end if;
+  if p_date is null or p_date < (now() at time zone 'America/Argentina/Buenos_Aires')::date
+     or p_date > (now() at time zone 'America/Argentina/Buenos_Aires')::date + 365 then
+    raise exception 'La fecha debe estar entre hoy y los próximos 365 días';
+  end if;
+  if length(coalesce(p_reason, '')) > 160 then
+    raise exception 'El motivo no puede superar 160 caracteres';
+  end if;
+  if coalesce(p_all_day, false) then
+    if p_starts_at is not null or p_ends_at is not null then
+      raise exception 'Un bloqueo de día completo no lleva horario';
+    end if;
+  else
+    if p_starts_at is null or p_ends_at is null or p_ends_at <= p_starts_at then
+      raise exception 'Indicá un rango horario válido';
+    end if;
+  end if;
+
+  insert into barber.barber_blocks (
+    barber_id, block_date, all_day, starts_at, ends_at, reason
+  )
+  values (
+    p_barber_id, p_date, coalesce(p_all_day, false),
+    p_starts_at, p_ends_at, coalesce(btrim(p_reason), '')
+  )
+  returning id into new_id;
+
+  return new_id;
+end
+$function$;
+
+-- Delete a block only if it belongs to a professional in the authenticated shop.
+create or replace function public.barber_professional_block_delete(
+  p_slug text,
+  p_key text,
+  p_block_id bigint
+)
+returns boolean
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  s barber.shops := barber.auth(p_slug, p_key);
+  affected integer;
+begin
+  delete from barber.barber_blocks bl
+  using barber.barbers pr
+  where bl.id = p_block_id
+    and pr.id = bl.barber_id
+    and pr.shop_id = s.id;
+
+  get diagnostics affected = row_count;
+  return affected = 1;
+end
+$function$;
+
+commit;
+
+-- Frontend contract:
+-- barber_professionals_panel(slug,key) -> [{id,name,specialty,active,created_at,weekly_hours:[...]}]
+-- barber_professional_save(slug,key,barber_id|null,name,specialty,active) -> bigint
+-- barber_professional_hours_save(slug,key,barber_id,hours_json_array) -> void
+-- barber_professional_blocks(slug,key,barber_id,from,to) -> jsonb[]
+-- barber_professional_block_add(slug,key,barber_id,date,all_day,starts_at,ends_at,reason) -> bigint
+-- barber_professional_block_delete(slug,key,block_id) -> boolean
+--
+-- This phase does not grant EXECUTE explicitly. Review Supabase function grants
+-- and the project's existing RPC exposure conventions before applying.
