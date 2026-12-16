@@ -171,9 +171,6 @@ begin
     if coalesce((item->>'active')::boolean, true) then
       active_days := active_days + 1;
     end if;
-    if coalesce((item->>'active')::boolean, true) then
-      active_days := active_days + 1;
-    end if;
     seen_days := array_append(seen_days, day_no);
   end loop;
   if active_days = 0 then
@@ -410,6 +407,7 @@ declare
   day_no integer;
   open_time time;
   close_time time;
+  active_days integer := 0;
   seen_days integer[] := array[]::integer[];
 begin
   if p_name is null or length(btrim(p_name)) not between 2 and 60 then
@@ -421,7 +419,7 @@ begin
   if p_hours is null or jsonb_typeof(p_hours) <> 'array' then
     raise exception 'El horario debe ser una lista de hasta 7 días';
   end if;
-  if jsonb_array_length(p_hours) > 7 then
+  if jsonb_array_length(p_hours) < 1 or jsonb_array_length(p_hours) > 7 then
     raise exception 'El horario debe ser una lista de hasta 7 días';
   end if;
 
@@ -448,6 +446,9 @@ begin
     end if;
     if open_time is null or close_time is null or close_time <= open_time then
       raise exception 'La hora de cierre debe ser posterior a la apertura';
+    end if;
+    if coalesce((item->>'active')::boolean, true) then
+      active_days := active_days + 1;
     end if;
     seen_days := array_append(seen_days, day_no);
   end loop;
