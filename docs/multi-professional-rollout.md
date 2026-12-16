@@ -348,3 +348,15 @@ applies Phase 2 then Phase 4, verifies the preflight, and only then resumes.
 Phase 3 block administration is enabled after legacy writers are compatible so
 its conflict checks cannot miss a newly-created legacy booking with NULL
 `barber_id`. This is a release requirement, not merely a test recommendation.
+
+
+## Coordinación de configuración global y reservas (revisión 2026-12-16)
+
+Se agregó un advisory transaction lock por local, con la clave `barber-shop-config:<shop_id>`:
+
+- Las RPC de reserva pública y carga manual adquieren el lock compartido antes del lock de profesional y antes de consultar `slot_min`. Las reservas de distintos profesionales siguen siendo compatibles entre sí.
+- `barber_save`, que puede cambiar `slot_min`, adquiere el lock exclusivo antes de bloquear profesionales y actualizar el local.
+- `barber_professional_save_with_hours` adquiere el mismo lock exclusivo antes de crear/editar al profesional y reemplazar sus horarios. Así una nueva fila profesional no puede aparecer después del barrido de locks de `barber_save` y escapar a la coordinación.
+- Orden común: lock de configuración y luego lock de profesional. El lock anti-abuso público por local sigue separado y se toma después de validar el slot; no reemplaza el lock de configuración.
+
+Esto corrige una carrera potencial identificada en revisión estática. Sigue siendo un diseño pendiente de validar con PostgreSQL real: ejecutar F38/C17 y las pruebas de deadlock/concurrencia antes del despliegue. No se aplicó a producción.
