@@ -198,3 +198,5 @@ database using the same PostgreSQL major version before production approval.
 - **C17 — Reservas simultáneas frente a cambio de `slot_min`:** reservas en profesionales distintos adquieren el lock compartido del local y pueden coexistir; un cambio de `slot_min` espera a que terminen. Una reserva iniciada después del cambio valida slots con la nueva duración. Verificar también el orden de locks y ausencia de deadlocks.
 
 - **C19 — Crear bloqueo frente a cambio de `slot_min`:** ambas operaciones se serializan mediante el lock de configuración del local. Si el bloqueo entra primero, el cambio espera; si el cambio entra primero, el bloqueo valida contra la nueva duración. No debe aceptarse una franja que se superponga con un turno por usar una duración obsoleta.
+
+- **F40 — Agenda sin días activos:** crear/editar con `p_hours=[]` o con todos los días `active=false` debe rechazarse sin modificar profesional ni horarios. El formulario debe pedir seleccionar al menos un día. Un payload con `active` no booleano también debe rechazarse.
