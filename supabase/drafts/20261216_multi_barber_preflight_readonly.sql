@@ -60,6 +60,7 @@ select
 from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public'
+  and p.prokind = 'f'
   and (
     lower(pg_get_functiondef(p.oid)) like '%insert into barber.bookings%'
     or lower(pg_get_functiondef(p.oid)) like '%insert into barber.bookings %'
