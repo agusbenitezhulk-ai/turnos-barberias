@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Turnos para barberías</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* una columna tipo celular, tres vistas en pestañas */
+:root{--bg:#eef1f4;--card:#fff;--fg:#14202e;--mute:#586676;--line:#cdd5de;--accent:#1f4fa8;--on:#fff;--red:#b8323c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151d;--card:#18212c;--fg:#e8edf3;--mute:#9aa8b8;--line:#2e3a48;--accent:#7fa8f0;--on:#0f151d;--red:#ee7b83;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f151d;--card:#18212c;--fg:#e8edf3;--mute:#9aa8b8;--line:#2e3a48;--accent:#7fa8f0;--on:#0f151d;--red:#ee7b83;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:Oswald,sans-serif;margin:0;line-height:1.2}h1{font-size:30px}h2{font-size:18px;margin:18px 0 8px}
+.pole{height:8px;margin:10px 0;background:repeating-linear-gradient(45deg,var(--red) 0 10px,var(--card) 10px 20px,var(--accent) 20px 30px,var(--card) 30px 40px)}
+small{color:var(--mute)}
+button,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 12px}
+button{cursor:pointer}button[aria-pressed="true"],.go{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.4;text-decoration:line-through;cursor:default}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+nav,.row{display:flex;gap:8px;flex-wrap:wrap}nav button{flex:1}input{width:100%;box-sizing:border-box;margin-bottom:8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:8px}
+.promo{border:2px dashed var(--red)}
+</style>
+<main>
+<h1>Barbería El Corte</h1><small>Prototipo con datos de ejemplo. No envía mensajes ni guarda reservas.</small>
+<div class="pole"></div>
+<nav><button data-v="res">Reservar</button><button data-v="age">Agenda</button><button data-v="pro">Promos</button></nav>
+
+<section id="res">
+<div class="box promo" id="banner"></div>
+<h2>Servicio</h2><div class="row" id="servs"></div>
+<h2>Horario de mañana</h2><div class="row" id="horas"></div>
+<h2>Tus datos</h2>
+<form id="f"><input id="nom" placeholder="Nombre" required><input id="tel" type="tel" placeholder="WhatsApp" required><button class="go">Reservar turno</button></form>
+<p id="ok" role="status"></p>
+</section>
+
+<section id="age" hidden><h2>Turnos de mañana</h2><div id="lista"></div></section>
+
+<section id="pro" hidden>
+<h2>Promo visible al reservar</h2><input id="txt" value="Martes y miércoles: corte + barba con 15% off">
+<h2>Recuperar clientes</h2><div class="box">Lucas M. no viene hace 45 días (ejemplo).<br><button id="rec">Copiar mensaje de invitación</button></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),S=[["Corte",9000],["Barba",6000],["Corte + barba",13000]],H=["10:00","10:45","11:30","12:15","16:00","16:45","17:30","18:15"];
+let serv=0,hora=null,T=[{h:"10:45",n:"Martín R.",s:"Corte"},{h:"16:00",n:"Diego P.",s:"Corte + barba"}];
+function copiar(b,t){const v=b.textContent,fin=m=>{b.textContent=m;setTimeout(()=>b.textContent=v,2500)};
+ navigator.clipboard.writeText(t).then(()=>fin("Copiado"),()=>{const p=document.createElement("p");p.textContent=t;b.after(p)})}
+function chips(el,items,sel,dis,on){el.replaceChildren(...items.map((t,i)=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.setAttribute("aria-pressed",sel(i));b.disabled=dis(i);b.onclick=()=>{on(i);draw()};return b}))}
+function draw(){
+ chips($("servs"),S.map(s=>s[0]+" $"+s[1].toLocaleString("es-AR")),i=>i===serv,()=>false,i=>serv=i);
+ chips($("horas"),H,i=>H[i]===hora,i=>T.some(t=>t.h===H[i]),i=>hora=H[i]);
+ $("lista").replaceChildren(...[...T].sort((a,b)=>a.h.localeCompare(b.h)).map(t=>{const d=document.createElement("div");d.className="box";const p=document.createElement("div");p.textContent=t.h+" · "+t.n+" · "+t.s;const b=document.createElement("button");b.textContent="Copiar recordatorio";b.onclick=()=>copiar(b,`Hola ${t.n}, te esperamos mañana a las ${t.h} en Barbería El Corte (${t.s}). Si no podés venir, avisanos.`);d.append(p,b);return d}));
+ $("banner").textContent=$("txt").value;$("banner").hidden=!$("txt").value.trim();
+}
+function ver(v){for(const id of["res","age","pro"])$(id).hidden=id!==v;document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v))}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>ver(b.dataset.v));
+$("txt").oninput=draw;
+$("rec").onclick=e=>copiar(e.target,"Hola Lucas, hace rato que no te vemos por Barbería El Corte. "+$("txt").value+". ¿Te guardo un turno?");
+$("f").onsubmit=e=>{e.preventDefault();if(!hora){$("ok").textContent="Elegí un horario para reservar.";return}
+ T.push({h:hora,n:$("nom").value,s:S[serv][0]});$("ok").textContent="Turno reservado para mañana a las "+hora+". Miralo en Agenda.";hora=null;e.target.reset();draw()};
+ver("res");draw();
+</script>
+</html>
