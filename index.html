@@ -157,7 +157,7 @@ async function openPanel(){
 }
 function fill(id,items){const s=$(id),old=s.value;s.replaceChildren(...items.map(([v,t])=>el("option",t,{value:v})));if(items.some(i=>String(i[0])===old))s.value=old}
 let freq=0;
-async function loadFree(){
+async async function loadFree(){
   const n=++freq,d=$("md").value;fill("mh",[["","Buscando…"]]);
   try{const selected=+$("mp").value;const l=d&&selected?await rpc("barber_free_for",{p_slug:SHOP,p_key:key,p_barber_id:selected,p_day:d}):[];if(n===freq)fill("mh",l.length?l.map(h=>[h,h]):[["","Sin horarios libres"]])}
   catch(e){if(n===freq)fill("mh",[["",e.message]])}
@@ -275,7 +275,7 @@ $("conf").onsubmit=async e=>{e.preventDefault();
 $("md").onchange=loadFree;
 $("mp").onchange=()=>{
   const selected=adminProfessionals.find(p=>String(p.id)===$("mp").value);
-  fill("md",nextDays(selected?.weekly_hours||shop.days).map(d=>[d,date(d)]));
+  fill("md",nextDays(selected?selected.weekly_hours.filter(h=>h.active).map(h=>h.day_of_week):shop.days).map(d=>[d,date(d)]));
   loadFree();
 };
 $("manual").onsubmit=async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;
