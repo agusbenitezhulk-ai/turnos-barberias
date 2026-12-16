@@ -24,16 +24,18 @@ stable
 security definer
 set search_path to ''
 as $function$
-  select coalesce(public.barber_slots_for(p_slug, pr.id, p_day), '{}')
-  from barber.shops s
-  join lateral (
-    select b.id
-    from barber.barbers b
-    where b.shop_id = s.id and b.active
-    order by b.id
-    limit 1
-  ) pr on true
-  where s.slug = p_slug
+  select coalesce((
+    select public.barber_slots_for(p_slug, pr.id, p_day)
+    from barber.shops s
+    join lateral (
+      select b.id
+      from barber.barbers b
+      where b.shop_id = s.id and b.active
+      order by b.id
+      limit 1
+    ) pr on true
+    where s.slug = p_slug
+  ), '{}')
 $function$;
 
 -- Legacy private availability uses the same default professional.
