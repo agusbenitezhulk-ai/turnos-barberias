@@ -121,10 +121,13 @@ declare
   close_time time;
   seen_days integer[] := array[]::integer[];
 begin
-  if not exists (
-    select 1 from barber.barbers
-    where id = p_barber_id and shop_id = s.id
-  ) then
+  -- Use the same per-professional lock as booking/block creation so a schedule
+  -- change cannot race with a booking being validated against the old schedule.
+  perform 1
+  from barber.barbers
+  where id = p_barber_id and shop_id = s.id
+  for update;
+  if not found then
     raise exception 'Profesional no encontrado en esta barbería';
   end if;
 
