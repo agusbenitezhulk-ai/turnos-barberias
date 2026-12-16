@@ -113,9 +113,9 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 const URL_="https://kluujtpkrzwbzgcogens.supabase.co/rest/v1/rpc/",PUB="sb_publishable_-T_JvfweCzCHL7SMcpA58Q_0gPGzx2S";
 const SHOP=new URLSearchParams(location.search).get("b")||"el-corte",$=id=>document.getElementById(id),DN=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 let shop,serv,day,slot,key="",req=0,barberId=null,professionals=[],adminProfessionals=[],editingPro=null,panelBookings=[],myTokens=[];
-try{key=localStorage.getItem("key-"+SHOP)||"";myTokens=JSON.parse(localStorage.getItem("my-turns-"+SHOP)||"[]");if(!Array.isArray(myTokens))myTokens=[];myTokens=myTokens.filter(t=>typeof t==="string"&&/^[0-9a-f-]{36}$/i.test(t)).slice(0,20)}catch{myTokens=[]}
+try{key=localStorage.getItem("key-"+SHOP)||"";myTokens=JSON.parse(localStorage.getItem("my-turns-"+SHOP)||"[]");if(!Array.isArray(myTokens))myTokens=[];myTokens=myTokens.filter(t=>typeof t==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(t)).slice(0,20)}catch{myTokens=[]}
 const saveMyTokens=()=>{myTokens=[...new Set(myTokens)].slice(0,20);try{localStorage.setItem("my-turns-"+SHOP,JSON.stringify(myTokens))}catch{}};
-const addMyToken=t=>{if(typeof t==="string"&&/^[0-9a-f-]{36}$/i.test(t)){myTokens=[t,...myTokens.filter(x=>x!==t)].slice(0,20);saveMyTokens()}};
+const addMyToken=t=>{if(typeof t==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(t)){myTokens=[t,...myTokens.filter(x=>x!==t)].slice(0,20);saveMyTokens()}};
 const remember=v=>{key=v;try{localStorage.setItem("key-"+SHOP,v)}catch{}};
 async function rpc(f,args){
   let r;try{r=await fetch(URL_+f,{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify(args)})}catch{throw Error("Sin conexión. Probá de nuevo.")}
@@ -168,7 +168,7 @@ async function loadMyBookings(){
 }
 $("recover").onsubmit=async e=>{
   e.preventDefault();const t=$("recoveryToken").value.trim();
-  if(!/^[0-9a-f-]{36}$/i.test(t)){say("Ese código no parece válido. Revisalo y pegalo completo.");return}
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(t)){say("Ese código no parece válido. Revisalo y pegalo completo.");return}
   addMyToken(t);$("recoveryToken").value="";await loadMyBookings();say("Revisé el código de reserva.");
 };
 async function loadSlots(){
