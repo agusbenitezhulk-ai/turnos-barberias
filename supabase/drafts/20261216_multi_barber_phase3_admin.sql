@@ -53,7 +53,9 @@ begin
 end
 $function$;
 
--- Create or edit a professional. NULL p_barber_id creates a new one.
+-- Edit an existing professional only. Creation must use the atomic
+-- barber_professional_save_with_hours RPC so a new professional cannot be
+-- committed without its intended weekly schedule.
 create or replace function public.barber_professional_save(
   p_slug text,
   p_key text,
@@ -71,6 +73,9 @@ declare
   s barber.shops := barber.auth(p_slug, p_key);
   saved_id bigint;
 begin
+  if p_barber_id is null then
+    raise exception 'Para crear un profesional, guardá también sus horarios';
+  end if;
   if p_name is null or length(btrim(p_name)) not between 2 and 60 then
     raise exception 'El nombre debe tener entre 2 y 60 caracteres';
   end if;
@@ -78,30 +83,24 @@ begin
     raise exception 'La especialidad no puede superar 80 caracteres';
   end if;
 
-  if p_barber_id is null then
-    insert into barber.barbers (shop_id, name, specialty, active)
-    values (s.id, btrim(p_name), coalesce(btrim(p_specialty), ''), coalesce(p_active, true))
-    returning id into saved_id;
-  else
-    -- Serialize activation/deactivation and edits with bookings/blocks/schedule writes.
-    perform 1
-    from barber.barbers
-    where id = p_barber_id and shop_id = s.id
-    for update;
-    if not found then
-      raise exception 'Profesional no encontrado en esta barbería';
-    end if;
+  -- Serialize activation/deactivation and edits with bookings/blocks/schedule writes.
+  perform 1
+  from barber.barbers
+  where id = p_barber_id and shop_id = s.id
+  for update;
+  if not found then
+    raise exception 'Profesional no encontrado en esta barbería';
+  end if;
 
-    update barber.barbers
-    set name = btrim(p_name),
-        specialty = coalesce(btrim(p_specialty), ''),
-        active = coalesce(p_active, true)
-    where id = p_barber_id and shop_id = s.id
-    returning id into saved_id;
+  update barber.barbers
+  set name = btrim(p_name),
+      specialty = coalesce(btrim(p_specialty), ''),
+      active = coalesce(p_active, true)
+  where id = p_barber_id and shop_id = s.id
+  returning id into saved_id;
 
-    if saved_id is null then
-      raise exception 'Profesional no encontrado en esta barbería';
-    end if;
+  if saved_id is null then
+    raise exception 'Profesional no encontrado en esta barbería';
   end if;
 
   return saved_id;
