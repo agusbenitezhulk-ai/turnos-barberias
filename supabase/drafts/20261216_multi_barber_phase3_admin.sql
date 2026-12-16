@@ -259,6 +259,13 @@ declare
   pr barber.barbers;
   new_id bigint;
 begin
+  -- This routine validates booking overlap using shop.slot_min. Share the
+  -- configuration lock before the professional row lock so barber_save cannot
+  -- change slot_min midway through the conflict check.
+  perform pg_advisory_xact_lock_shared(
+    hashtextextended('barber-shop-config:' || s.id::text, 0)
+  );
+
   select * into pr
   from barber.barbers
   where id = p_barber_id and shop_id = s.id and active
