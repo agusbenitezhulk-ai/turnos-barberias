@@ -83,6 +83,15 @@ if (/drop\s+(?:index|table|column|schema)/i.test(phase2 + phase3 + phase4)) {
   errors.push("Se encontró una operación DROP en los borradores de RPC.");
 }
 
+const atomicSave = functionBody(phase3, "barber_professional_save_with_hours");
+const hoursSave = functionBody(phase3, "barber_professional_hours_save");
+if (!atomicSave.includes("active_days = 0") || !hoursSave.includes("active_days = 0")) {
+  errors.push("Las RPC de horarios deben rechazar profesionales sin días activos.");
+}
+if (!html.includes("Seleccioná al menos un día de atención.")) {
+  errors.push("El formulario debe impedir guardar profesionales sin días activos.");
+}
+
 if (errors.length) {
   console.error("Validación estática fallida:");
   for (const error of errors) console.error("- " + error);
