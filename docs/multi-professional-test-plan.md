@@ -181,3 +181,7 @@ database using the same PostgreSQL major version before production approval.
 
 
 | R08 | Insertar o actualizar una reserva con `shop_id` de un local y `barber_id` de otro | La FK compuesta rechaza la operación; no se crea ni modifica una reserva. |
+
+
+| R09 | Booking write attempted during the Phase 1-to-Phase 4 migration window | Maintenance gate prevents writes; if the gate is bypassed, preflight detects NULL `barber_id` and release remains blocked. |
+| R10 | Enable Phase 3 block administration before Phase 4 legacy writer compatibility | Release procedure blocks this order; no block tools are exposed until all writers assign a professional. |
