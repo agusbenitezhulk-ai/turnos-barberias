@@ -19,7 +19,9 @@ All calls use the existing RPC endpoint and the shop's private key.
 
 | RPC | Purpose | Return |
 | --- | --- | --- |
+| `barber_professionals_public` | Public list of active professionals for customer selection | JSON array |
 | `barber_professionals_panel` | List professionals and weekly hours | JSON array |
+| `barber_professional_bookings_panel` | Owner agenda with assigned professional names | JSON array |
 | `barber_professional_save` | Create/update a professional | bigint ID |
 | `barber_professional_hours_save` | Replace one professional's weekly schedule | void |
 | `barber_professional_blocks` | List blocks in a date range | JSON array |
@@ -48,12 +50,13 @@ start. Blocks are scoped to the professional and date.
 
 ## Frontend cutover requirements
 
-- Customer booking flow must select a professional before displaying available days
-  and times, then call `barber_slots_for` and `barber_book_for`.
+- Customer booking flow must call `barber_professionals_public`, select a professional
+  before displaying available times, then call `barber_slots_for` and `barber_book_for`.
 - Owner manual booking must select a professional and call `barber_free_for` /
   `barber_add_for`.
-- Owner panel must provide create/edit/activate/deactivate, weekly schedule editing,
-  and date-block management.
+- Owner panel must use `barber_professionals_panel` and
+  `barber_professional_bookings_panel`, and provide create/edit/activate/deactivate,
+  weekly schedule editing, and date-block management.
 - Existing bookings should display their assigned professional after migration.
 - Do not physically delete professionals with bookings. Deactivate them instead.
 - The existing legacy `barber_panel` does not yet include professional labels;
