@@ -37,6 +37,14 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 <form id="book"><label for="nom">Nombre</label><input id="nom" required minlength="2" maxlength="60" autocomplete="name">
 <label for="tel">WhatsApp, con código de área, sin 0 ni 15</label><input id="tel" type="tel" required autocomplete="tel-national">
 <button class="go">Reservar turno</button></form>
+<div id="bookingCode" class="box" hidden></div>
+<h2>Mis turnos</h2>
+<form id="recover" class="box">
+<label for="recoveryToken">Código de reserva para recuperar un turno</label>
+<input id="recoveryToken" autocomplete="off" placeholder="Pegá el código que recibiste">
+<button type="submit">Recuperar turno</button>
+</form>
+<div id="myBookings"></div>
 </section>
 
 <section id="login" hidden>
@@ -104,8 +112,10 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 <script>
 const URL_="https://kluujtpkrzwbzgcogens.supabase.co/rest/v1/rpc/",PUB="sb_publishable_-T_JvfweCzCHL7SMcpA58Q_0gPGzx2S";
 const SHOP=new URLSearchParams(location.search).get("b")||"el-corte",$=id=>document.getElementById(id),DN=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
-let shop,serv,day,slot,key="",req=0,barberId=null,professionals=[],adminProfessionals=[],editingPro=null,panelBookings=[];
-try{key=localStorage.getItem("key-"+SHOP)||""}catch{}
+let shop,serv,day,slot,key="",req=0,barberId=null,professionals=[],adminProfessionals=[],editingPro=null,panelBookings=[],myTokens=[];
+try{key=localStorage.getItem("key-"+SHOP)||"";myTokens=JSON.parse(localStorage.getItem("my-turns-"+SHOP)||"[]");if(!Array.isArray(myTokens))myTokens=[];myTokens=myTokens.filter(t=>typeof t==="string"&&/^[0-9a-f-]{36}$/i.test(t)).slice(0,20)}catch{myTokens=[]}
+const saveMyTokens=()=>{myTokens=[...new Set(myTokens)].slice(0,20);try{localStorage.setItem("my-turns-"+SHOP,JSON.stringify(myTokens))}catch{}};
+const addMyToken=t=>{if(typeof t==="string"&&/^[0-9a-f-]{36}$/i.test(t)){myTokens=[t,...myTokens.filter(x=>x!==t)].slice(0,20);saveMyTokens()}};
 const remember=v=>{key=v;try{localStorage.setItem("key-"+SHOP,v)}catch{}};
 async function rpc(f,args){
   let r;try{r=await fetch(URL_+f,{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify(args)})}catch{throw Error("Sin conexión. Probá de nuevo.")}
@@ -127,6 +137,40 @@ function drawClient(){
   $("servs").replaceChildren(...shop.services.map(s=>chip(s.name+" $"+s.price.toLocaleString("es-AR"),s.id===serv,()=>{serv=s.id;drawClient()})));
   $("days").replaceChildren(...clientDays().map(d=>chip(date(d),d===day,()=>{day=d;slot=null;drawClient();loadSlots()})));
 }
+async function loadMyBookings(){
+  const box=$("myBookings");box.textContent="Buscando tus turnos…";
+  if(!myTokens.length){box.textContent="Todavía no guardaste códigos de reserva en este dispositivo.";return}
+  try{
+    const rows=await rpc("barber_mine",{p_slug:SHOP,p_tokens:myTokens});
+    box.replaceChildren();
+    if(!rows.length){box.textContent="No encontramos turnos activos con esos códigos. Si cancelaste un turno, ya no aparece aquí.";return}
+    for(const b of rows){
+      const card=el("div","",{className:"box"}),row=el("div","",{className:"row"});
+      card.append(el("strong",date(b.day)+" · "+b.slot),el("div",b.service||"Servicio"));
+      if(b.past){
+        if(b.stars){card.append(el("div","Tu calificación: "+b.stars+" de 5 estrellas"))}
+        else{
+          const rating=el("div","Calificá tu experiencia: "),select=el("select","",{ariaLabel:"Calificación",style:"width:auto"});
+          for(let n=1;n<=5;n++)select.append(el("option",n+" estrellas",{value:String(n)}));
+          const rate=el("button","Enviar calificación",{type:"button",onclick:async()=>{rate.disabled=true;try{await rpc("barber_rate",{p_token:b.token,p_stars:+select.value});await loadMyBookings();say("¡Gracias por calificar!")}catch(e){say(e.message);rate.disabled=false}}});
+          rating.append(select);row.append(rate);card.append(rating);
+        }
+      }else{
+        row.append(el("button","Cancelar turno",{type:"button",onclick:async()=>{
+          if(!confirm("¿Querés cancelar este turno?"))return;
+          try{await rpc("barber_client_cancel",{p_token:b.token});myTokens=myTokens.filter(t=>t!==b.token);saveMyTokens();await loadMyBookings();say("Turno cancelado.")}catch(e){say(e.message)}
+        }}));
+        card.append(el("small","Si necesitás cancelar, hacelo desde acá."));
+      }
+      card.append(row);box.append(card);
+    }
+  }catch(e){box.textContent=e.message}
+}
+$("recover").onsubmit=async e=>{
+  e.preventDefault();const t=$("recoveryToken").value.trim();
+  if(!/^[0-9a-f-]{36}$/i.test(t)){say("Ese código no parece válido. Revisalo y pegalo completo.");return}
+  addMyToken(t);$("recoveryToken").value="";await loadMyBookings();say("Revisé el código de reserva.");
+};
 async function loadSlots(){
   const n=++req;$("slots").textContent="Buscando horarios…";
   try{const list=await rpc("barber_slots_for",{p_slug:SHOP,p_barber_id:barberId,p_day:day});if(n!==req)return;
@@ -287,13 +331,16 @@ async function route(){
     if(!professionals.length)throw Error("Esta barbería todavía no tiene profesionales activos.");
     if(!professionals.some(p=>p.id===barberId))barberId=professionals[0].id;
     if(!clientDays().includes(day))day=clientDays()[0];
-    $("client").hidden=false;drawClient();if(day)await loadSlots();
+    $("client").hidden=false;drawClient();if(day)await loadSlots();await loadMyBookings();
   }catch(e){say(e.message)}
 }
 $("book").onsubmit=async e=>{e.preventDefault();if(!slot)return say("Elegí un horario.");
   const btn=e.submitter;btn.disabled=true;
-  try{await rpc("barber_book_for",{p_slug:SHOP,p_barber_id:barberId,p_service:serv,p_day:day,p_slot:slot,p_name:$("nom").value,p_phone:$("tel").value});
-    const done="Listo, tu turno es el "+date(day)+" a las "+slot+".";slot=null;e.target.reset();await loadSlots();say(done)}
+  try{const token=await rpc("barber_book_for",{p_slug:SHOP,p_barber_id:barberId,p_service:serv,p_day:day,p_slot:slot,p_name:$("nom").value,p_phone:$("tel").value});
+    addMyToken(token);
+    const done="Listo, tu turno es el "+date(day)+" a las "+slot+". Guardamos el código para que puedas consultarlo, cancelar o calificar desde “Mis turnos”.";
+    $("bookingCode").hidden=false;$("bookingCode").replaceChildren(el("strong","Tu código de reserva"),el("p",token),el("small","Conservá este código si querés recuperar el turno en otro dispositivo."));
+    slot=null;e.target.reset();await loadSlots();await loadMyBookings();say(done)}
   catch(x){say(x.message);await loadSlots()}finally{btn.disabled=false}};
 $("enter").onsubmit=async e=>{e.preventDefault();key=$("key").value.trim();try{await openPanel();remember(key);$("key").value="";say("")}catch(x){key="";say(x.message)}};
 $("conf").onsubmit=async e=>{e.preventDefault();
