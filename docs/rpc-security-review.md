@@ -1,6 +1,6 @@
 # RPC security review — draft
 
-Status: review only. No grants or function permissions have been changed.
+Status: production remains unchanged. Draft phases 2 and 3 now contain explicit ACL statements for new RPCs; these have not been applied.
 
 ## Current production observation (read-only)
 
@@ -56,12 +56,13 @@ The browser requires anon access to:
   `barber_professional_block_delete`, `barber_professional_bookings_panel`,
   `barber_free_for`, `barber_add_for`.
 
-These functions are not installed in production. Their grants must be explicit
-in the reviewed deployment migration; do not rely on PostgreSQL defaults.
+These functions are not installed in production. Draft phases 2 and 3 now
+revoke EXECUTE from PUBLIC/authenticated and grant only anon/service_role.
+Verify the exact ACLs in development after applying; do not rely on defaults.
 
 ## Release gate
 
-No ACL change is included in the current rollout. First confirm that the app
-and all integrations use only anon/service_role, then prepare a separate
-migration with exact function signatures. Verify browser flows and advisor
-results in development before applying to production.
+No ACL change has been applied to production. Before any deployment, confirm
+that integrations do not require authenticated access, verify the draft ACLs
+in development, and review Supabase advisor results. Legacy RPC ACLs remain
+unchanged in the current draft.
