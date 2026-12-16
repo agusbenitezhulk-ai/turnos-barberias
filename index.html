@@ -119,14 +119,15 @@ const say=t=>{$("msg").textContent=t;if(t)$("msg").scrollIntoView({block:"neares
 const el=(tag,text,props)=>Object.assign(document.createElement(tag),{textContent:text||""},props);
 const chip=(text,on,click)=>{const b=el("button",text,{type:"button",onclick:click});b.setAttribute("aria-pressed",on);return b};
 const date=d=>{const x=new Date(d+"T12:00:00Z");return DN[x.getUTCDay()]+" "+x.getUTCDate()+"/"+(x.getUTCMonth()+1)};
-const nextDays=()=>Array.from({length:15},(_,i)=>new Date(Date.parse(shop.today+"T12:00:00Z")+i*864e5)).filter(d=>shop.days.includes(d.getUTCDay())).map(d=>d.toISOString().slice(0,10));
+const nextDays=(days=shop.days)=>Array.from({length:15},(_,i)=>new Date(Date.parse(shop.today+"T12:00:00Z")+i*864e5)).filter(d=>days.includes(d.getUTCDay())).map(d=>d.toISOString().slice(0,10));
+const clientDays=()=>nextDays(professionals.find(p=>p.id===barberId)?.weekly_hours||shop.days);
 const wa=(phone,text)=>"https://wa.me/"+(phone.length===10?"549"+phone:phone)+"?text="+encodeURIComponent(text);
 
 function drawClient(){
   $("promo").textContent=shop.promo;$("promo").hidden=!shop.promo;
   $("pros").replaceChildren(...professionals.map(p=>chip(p.name+(p.specialty?" · "+p.specialty:""),p.id===barberId,()=>{barberId=p.id;slot=null;drawClient();loadSlots()})));
   $("servs").replaceChildren(...shop.services.map(s=>chip(s.name+" $"+s.price.toLocaleString("es-AR"),s.id===serv,()=>{serv=s.id;drawClient()})));
-  $("days").replaceChildren(...nextDays().map(d=>chip(date(d),d===day,()=>{day=d;slot=null;drawClient();loadSlots()})));
+  $("days").replaceChildren(...clientDays().map(d=>chip(date(d),d===day,()=>{day=d;slot=null;drawClient();loadSlots()})));
 }
 async function loadSlots(){
   const n=++req;$("slots").textContent="Buscando horarios…";
@@ -194,6 +195,8 @@ async function loadAdminProfessionals(){
   }));
   fill("mp",adminProfessionals.filter(p=>p.active).map(p=>[p.id,p.name]));
   fill("blockpro",adminProfessionals.map(p=>[p.id,p.name+(p.active?"":" (inactivo)")]));
+  const selected=adminProfessionals.find(p=>String(p.id)===$("mp").value);
+  fill("md",nextDays(selected?.weekly_hours||shop.days).map(d=>[d,date(d)]));
   if(!editingPro)hoursEditor([]);
 }
 function editProfessional(p){
@@ -255,10 +258,10 @@ async function route(){
     $("title").textContent=document.title=shop.name;say("");
     if(admin){if(key)try{await openPanel();return}catch(e){say(e.message)}$("login").hidden=false;return}
     if(!shop.services.some(s=>s.id===serv))serv=shop.services[0]?.id;
-    if(!nextDays().includes(day))day=nextDays()[0];
     professionals=await rpc("barber_professionals_public",{p_slug:SHOP});
     if(!professionals.length)throw Error("Esta barbería todavía no tiene profesionales activos.");
     if(!professionals.some(p=>p.id===barberId))barberId=professionals[0].id;
+    if(!clientDays().includes(day))day=clientDays()[0];
     $("client").hidden=false;drawClient();if(day)await loadSlots();
   }catch(e){say(e.message)}
 }
@@ -274,7 +277,11 @@ $("conf").onsubmit=async e=>{e.preventDefault();
     services:[...$("csvc").children].map(d=>{const[n,pr]=d.querySelectorAll("input");return{id:d.dataset.id||null,name:n.value,price:+pr.value}})};
   try{await rpc("barber_save",{p_slug:SHOP,p_key:key,p});await openPanel();say("Cambios guardados.")}catch(x){say(x.message)}};
 $("md").onchange=loadFree;
-$("mp").onchange=loadFree;
+$("mp").onchange=()=>{
+  const selected=adminProfessionals.find(p=>String(p.id)===$("mp").value);
+  fill("md",nextDays(selected?.weekly_hours||shop.days).map(d=>[d,date(d)]));
+  loadFree();
+};
 $("manual").onsubmit=async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;
   try{await rpc("barber_add_for",{p_slug:SHOP,p_key:key,p_barber_id:+$("mp").value,p_service:+$("ms").value,p_day:$("md").value,p_slot:$("mh").value,p_name:$("mn").value,p_phone:$("mt").value});
     $("mn").value=$("mt").value="";await openPanel();say("Turno agregado.")}
