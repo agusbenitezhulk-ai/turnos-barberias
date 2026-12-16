@@ -84,10 +84,8 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 <form id="conf">
 <label for="cname">Nombre</label><input id="cname" required maxlength="60">
 <label for="cpromo">Promo (vacía para ocultarla)</label><input id="cpromo" maxlength="160">
-<label for="copen">Abre</label><input id="copen" type="time" required>
-<label for="cclose">Cierra</label><input id="cclose" type="time" required>
+<p class="muted">Los días y horarios se configuran por separado dentro de cada profesional, en “Profesionales y horarios”.</p>
 <label for="cmin">Minutos por turno</label><input id="cmin" type="number" min="10" max="240" required>
-<div class="row" id="cdays"></div>
 <h2>Servicios y precios</h2><div id="csvc"></div>
 <div class="row"><button type="button" id="add">Agregar servicio</button><button class="go">Guardar cambios</button></div>
 </form>
@@ -153,8 +151,7 @@ async function openPanel(){
   const p=await rpc("barber_panel",{p_slug:SHOP,p_key:key});
   p.bookings=await rpc("barber_professional_bookings_panel",{p_slug:SHOP,p_key:key});
   $("login").hidden=true;$("panel").hidden=false;$("title").textContent=p.name;drawPanel(p);
-  $("cname").value=p.name;$("cpromo").value=p.promo;$("copen").value=p.opens;$("cclose").value=p.closes;$("cmin").value=p.slot_min;
-  $("cdays").replaceChildren(...DN.map((n,i)=>{const l=el("label",""),c=el("input","",{type:"checkbox",value:i,checked:p.days.includes(i)});l.append(c," "+n);return l}));
+  $("cname").value=p.name;$("cpromo").value=p.promo;$("cmin").value=p.slot_min;
   $("csvc").replaceChildren(...p.services.map(svcRow));
   shop=p;fill("ms",p.services.map(s=>[s.id,s.name]));fill("md",nextDays().map(d=>[d,date(d)]));await loadAdminProfessionals();await loadBlocks();await loadFree();
 }
@@ -272,8 +269,7 @@ $("book").onsubmit=async e=>{e.preventDefault();if(!slot)return say("Elegí un h
   catch(x){say(x.message);await loadSlots()}finally{btn.disabled=false}};
 $("enter").onsubmit=async e=>{e.preventDefault();key=$("key").value.trim();try{await openPanel();remember(key);$("key").value="";say("")}catch(x){key="";say(x.message)}};
 $("conf").onsubmit=async e=>{e.preventDefault();
-  const p={name:$("cname").value,promo:$("cpromo").value,opens:$("copen").value,closes:$("cclose").value,slot_min:+$("cmin").value,
-    days:[...$("cdays").querySelectorAll(":checked")].map(c=>+c.value),
+  const p={name:$("cname").value,promo:$("cpromo").value,slot_min:+$("cmin").value,
     services:[...$("csvc").children].map(d=>{const[n,pr]=d.querySelectorAll("input");return{id:d.dataset.id||null,name:n.value,price:+pr.value}})};
   try{await rpc("barber_save",{p_slug:SHOP,p_key:key,p});await openPanel();say("Cambios guardados.")}catch(x){say(x.message)}};
 $("md").onchange=loadFree;
