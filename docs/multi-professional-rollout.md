@@ -131,7 +131,7 @@ sido revisados y las pruebas de concurrencia pasen.
 Se agregó `supabase/drafts/20261216_multi_barber_phase4_legacy_compat.sql`.
 Está pensado para aplicarse solo en una base de desarrollo después de las fases
 1–3. Reemplaza manteniendo firmas/retornos las RPC legacy `barber_slots`,
-`barber_free`, `barber_book`, `barber_add` y `barber_create`.
+`barber_free`, `barber_book`, `barber_add`, `barber_create` y `barber_save`.
 
 - Los clientes antiguos que no envían profesional se dirigen al profesional
   activo de menor ID (el profesional principal inicial).
@@ -140,8 +140,9 @@ Está pensado para aplicarse solo en una base de desarrollo después de las fase
   principal y horario semanal inicial.
 - No se cambia ni elimina el índice global legacy; todavía no hay simultaneidad
   entre profesionales para el mismo horario.
-- `barber_save` queda pendiente de una decisión específica: sincronizar el
-  horario global antiguo con un profesional sin pisar agendas individuales.
+- `barber_save` conserva el contrato de edición de perfil/servicios y duración
+  global, pero deja de escribir días/horarios globales para no pisar agendas
+  individuales. La pantalla ya indica que esos horarios se editan por profesional.
 - Cancelación y calificación solo actualizan reservas existentes; no crean
   reservas ni cambian su asignación.
 
