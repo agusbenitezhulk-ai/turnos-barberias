@@ -144,6 +144,7 @@ frontend but still require browser and database integration tests.
 
 
 - F30 — Guardado atómico de profesional y horarios: enviar un horario inválido; la operación completa debe fallar y no crear ni modificar el profesional ni borrar su agenda anterior. Reintentar con datos válidos y comprobar que perfil y agenda quedan guardados juntos.
+- F37 — Intentar crear un profesional llamando al RPC de edición con `p_barber_id = NULL`: debe rechazarse; las altas solo se permiten mediante el RPC atómico que guarda también los horarios.
 - F31 — Calificación inmutable: calificar un turno pasado; un segundo intento con otra puntuación debe rechazarse y la puntuación original debe mantenerse.
 
 - C14 — Escritor legacy vs escritor nuevo: una reserva mediante `barber_book` y otra mediante `barber_book_for` para el mismo profesional/día/hora deben dejar solo una reserva activa.
