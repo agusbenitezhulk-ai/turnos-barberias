@@ -385,8 +385,10 @@ begin
   if length(coalesce(p_specialty, '')) > 80 then
     raise exception 'La especialidad no puede superar 80 caracteres';
   end if;
-  if p_hours is null or jsonb_typeof(p_hours) <> 'array'
-     or jsonb_array_length(p_hours) > 7 then
+  if p_hours is null or jsonb_typeof(p_hours) <> 'array' then
+    raise exception 'El horario debe ser una lista de hasta 7 días';
+  end if;
+  if jsonb_array_length(p_hours) > 7 then
     raise exception 'El horario debe ser una lista de hasta 7 días';
   end if;
 
