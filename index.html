@@ -150,7 +150,7 @@ async function loadMyBookings(){
       if(b.past){
         if(b.stars){card.append(el("div","Tu calificación: "+b.stars+" de 5 estrellas"))}
         else{
-          const rating=el("div","Calificá tu experiencia: "),select=el("select","",{ariaLabel:"Calificación",style:"width:auto"});
+          const rating=el("div","Calificá tu experiencia: "),select=el("select","",{ariaLabel:"Calificación"});
           for(let n=1;n<=5;n++)select.append(el("option",n+" estrellas",{value:String(n)}));
           const rate=el("button","Enviar calificación",{type:"button",onclick:async()=>{rate.disabled=true;try{await rpc("barber_rate",{p_token:b.token,p_stars:+select.value});await loadMyBookings();say("¡Gracias por calificar!")}catch(e){say(e.message);rate.disabled=false}}});
           rating.append(select);row.append(rate);card.append(rating);
@@ -339,7 +339,7 @@ $("book").onsubmit=async e=>{e.preventDefault();if(!slot)return say("Elegí un h
   try{const token=await rpc("barber_book_for",{p_slug:SHOP,p_barber_id:barberId,p_service:serv,p_day:day,p_slot:slot,p_name:$("nom").value,p_phone:$("tel").value});
     addMyToken(token);
     const done="Listo, tu turno es el "+date(day)+" a las "+slot+". Guardamos el código para que puedas consultarlo, cancelar o calificar desde “Mis turnos”.";
-    $("bookingCode").hidden=false;$("bookingCode").replaceChildren(el("strong","Tu código de reserva"),el("p",token),el("small","Conservá este código si querés recuperar el turno en otro dispositivo."));
+    $("bookingCode").hidden=false;const copyCode=el("button","Copiar código",{type:"button",onclick:()=>navigator.clipboard.writeText(token).then(()=>say("Código copiado."),()=>say("No se pudo copiar; mantené presionado el código para copiarlo."))});$("bookingCode").replaceChildren(el("strong","Tu código de reserva"),el("p",token),copyCode,el("small","Conservá este código si querés recuperar el turno en otro dispositivo."));
     slot=null;e.target.reset();await loadSlots();await loadMyBookings();say(done)}
   catch(x){say(x.message);await loadSlots()}finally{btn.disabled=false}};
 $("enter").onsubmit=async e=>{e.preventDefault();key=$("key").value.trim();try{await openPanel();remember(key);$("key").value="";say("")}catch(x){key="";say(x.message)}};
