@@ -568,7 +568,7 @@ commit;
 
 -- Frontend contract:
 -- barber_professionals_panel(slug,key) -> [{id,name,specialty,active,created_at,weekly_hours:[...]}]
--- barber_professional_save(slug,key,barber_id|null,name,specialty,active) -> bigint
+-- barber_professional_save(slug,key,barber_id,name,specialty,active) -> bigint (existing rows only)
 -- barber_professional_hours_save(slug,key,barber_id,hours_json_array) -> void
 -- barber_professional_blocks(slug,key,barber_id,from,to) -> jsonb[]
 -- barber_professional_block_add(slug,key,barber_id,date,all_day,starts_at,ends_at,reason) -> bigint
