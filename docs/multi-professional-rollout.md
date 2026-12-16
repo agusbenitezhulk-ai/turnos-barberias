@@ -39,7 +39,10 @@ All calls use the existing RPC endpoint and the shop's private key.
 
 PostgreSQL DOW is used: Sunday=0, Monday=1, ..., Saturday=6. One time range per
 professional per day is supported in this iteration. Send an empty array to clear
-the schedule. Days omitted from the array are closed.
+the schedule. Days omitted from the array are closed. The public directory RPC
+returns the active weekday numbers in `weekly_hours`; the customer calendar and
+owner's manual-booking calendar use those individual days rather than the shop-wide
+legacy day list.
 
 ### Block payload
 
@@ -58,6 +61,8 @@ start. Blocks are scoped to the professional and date.
   `barber_professional_bookings_panel`, and provide create/edit/activate/deactivate,
   weekly schedule editing, and date-block management.
 - Existing bookings should display their assigned professional after migration.
+  The owner agenda reads `barber_professional_bookings_panel` for the professional
+  name while leaving the legacy `barber_panel` response unchanged.
 - Do not physically delete professionals with bookings. Deactivate them instead.
 - The existing legacy `barber_panel` does not yet include professional labels;
   either extend it in a coordinated migration or add a professional-aware panel RPC.
