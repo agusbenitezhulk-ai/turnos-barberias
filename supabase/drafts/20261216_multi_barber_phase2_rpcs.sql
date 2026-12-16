@@ -147,7 +147,7 @@ begin
   end if;
 
   if length(ph) not between 8 and 15
-     or length(trim(p_name)) not between 2 and 60 then
+     or length(trim(coalesce(p_name, ''))) not between 2 and 60 then
     raise exception 'Revisá tu nombre y WhatsApp';
   end if;
 
@@ -228,7 +228,7 @@ begin
     raise exception 'Ese horario ya no está disponible';
   end if;
 
-  if length(trim(p_name)) not between 2 and 60
+  if length(trim(coalesce(p_name, ''))) not between 2 and 60
      or (ph <> '' and length(ph) not between 8 and 15) then
     raise exception 'Revisá el nombre y el WhatsApp';
   end if;
