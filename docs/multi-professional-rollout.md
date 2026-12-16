@@ -269,3 +269,33 @@ global legado sigue vigente en la base conectada y en el plan de despliegue.
 - Auditoría de producción: el índice global existe; la tabla no tiene triggers de usuario y solo `postgres` tiene grants directos de tabla observados. El esquema de producción aún no tiene `barber_id`, por lo que no se ejecutó ninguna prueba de las RPC multi-profesional.
 - La validación de agenda atómica ahora rechaza explícitamente valores JSON nulos o de tipo incorrecto en día/horarios antes de modificar filas.
 - No se creó script de cutover ni se modificó producción: sin PostgreSQL de prueba no es seguro simular transacciones, locks, índices y carreras.
+
+
+## Revisión de recuperación y calificaciones en producción (2026-12-16)
+
+Se inspeccionaron las RPC instaladas, sin ejecutar escrituras:
+
+- `barber_mine` recibe hasta 20 tokens, filtra por slug de barbería y no
+  devuelve teléfono ni nombre del cliente.
+- `barber_client_cancel` requiere el UUID bearer y solo cancela una reserva
+  futura todavía activa.
+- La RPC `barber_rate` instalada permite sobrescribir una calificación previa.
+  La fase 4 propuesta ya cambia esto para aceptar solo la primera calificación;
+  esa protección aún no está desplegada.
+- El token es una credencial privada: quien lo posea puede consultar y realizar
+  las acciones permitidas sobre el turno. No debe exponerse en URLs públicas,
+  telemetría ni logs.
+- No se encontró rate limiting en el cuerpo SQL de estas RPC. Verificar aparte
+  si existe limitación en infraestructura antes de lanzar.
+
+### Puerta de salida adicional
+
+Antes de habilitar “Mis turnos” en producción, probar en entorno descartable:
+token válido, token desconocido, token de otra barbería, token repetido,
+cancelación de turno futuro, intento de cancelar turno pasado, calificación
+repetida y dos calificaciones concurrentes. La primera calificación debe
+prevalecer y el segundo intento debe fallar sin modificarla.
+
+La auditoría confirmó que el esquema real aún no contiene `barber_id` ni las
+tablas multi-profesional; por tanto, no hay entorno productivo donde validar
+las nuevas RPC. No se aplicó ningún cambio.
