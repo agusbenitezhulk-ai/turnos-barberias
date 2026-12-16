@@ -245,12 +245,14 @@ set search_path to ''
 as $function$
 declare
   s barber.shops := barber.auth(p_slug, p_key);
+  pr barber.barbers;
   new_id bigint;
 begin
-  if not exists (
-    select 1 from barber.barbers
-    where id = p_barber_id and shop_id = s.id and active
-  ) then
+  select * into pr
+  from barber.barbers
+  where id = p_barber_id and shop_id = s.id and active
+  for update;
+  if not found then
     raise exception 'Profesional no disponible';
   end if;
   if p_date is null or p_date < (now() at time zone 'America/Argentina/Buenos_Aires')::date
