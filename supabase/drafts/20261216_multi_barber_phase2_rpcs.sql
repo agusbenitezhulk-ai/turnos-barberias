@@ -151,6 +151,12 @@ begin
     raise exception 'Revisá tu nombre y WhatsApp';
   end if;
 
+  -- Preserve shop-wide anti-abuse limits under concurrency across professionals.
+  -- The short transaction-scoped lock serializes public booking inserts for this shop.
+  perform pg_advisory_xact_lock(
+    hashtextextended('barber-public-booking:' || s.id::text, 0)
+  );
+
   if (
     select count(*)
     from barber.bookings
