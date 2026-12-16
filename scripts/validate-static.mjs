@@ -49,6 +49,36 @@ if (!/grant execute on function public\.barber_professional_save_with_hours\([^;
 if (!/and stars is null/i.test(phase4)) {
   errors.push("La fase 4 no protege la calificación contra sobrescrituras.");
 }
+const lockShared = "pg_advisory_xact_lock_shared";
+const lockExclusive = "pg_advisory_xact_lock";
+const functionBody = (source, name) => {
+  const start = source.indexOf("function public." + name + "(");
+  if (start < 0) return "";
+  const end = source.indexOf("$function$;", start);
+  return end < 0 ? source.slice(start) : source.slice(start, end);
+};
+for (const [name, source] of [
+  ["barber_book_for", phase2],
+  ["barber_add_for", phase2],
+  ["barber_book", phase4],
+  ["barber_add", phase4],
+  ["barber_professional_block_add", phase3],
+]) {
+  if (!functionBody(source, name).includes(lockShared) ||
+      !functionBody(source, name).includes("barber-shop-config:")) {
+    errors.push(name + " debe tomar el lock compartido de configuración antes de validar disponibilidad.");
+  }
+}
+for (const [name, source] of [
+  ["barber_professional_save_with_hours", phase3],
+  ["barber_save", phase4],
+]) {
+  if (!functionBody(source, name).includes(lockExclusive) ||
+      !functionBody(source, name).includes("barber-shop-config:")) {
+    errors.push(name + " debe tomar el lock exclusivo de configuración.");
+  }
+}
+
 if (/drop\s+(?:index|table|column|schema)/i.test(phase2 + phase3 + phase4)) {
   errors.push("Se encontró una operación DROP en los borradores de RPC.");
 }
