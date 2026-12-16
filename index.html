@@ -164,11 +164,12 @@ async function loadFree(){
   catch(e){if(n===freq)fill("mh",[["",e.message]])}
 }
 
-function hoursEditor(rows=[]){
+function hoursEditor(rows=[],useShopDefaults=false){
   const byDay=new Map(rows.map(x=>[+x.day_of_week,x]));
+  const defaultDays=Array.isArray(shop?.days)?shop.days:[1,2,3,4,5,6];
   $("prohours").replaceChildren(...DN.map((name,i)=>{
     const r=byDay.get(i),wrap=el("div","",{className:"box pro-hour"});wrap.dataset.day=i;
-    const enabled=el("input","",{type:"checkbox",className:"hour-active",checked:!!r&&r.active!==false});
+    const enabled=el("input","",{type:"checkbox",className:"hour-active",checked:r?r.active!==false:useShopDefaults&&defaultDays.includes(i)});
     const open=el("input","",{type:"time",className:"hour-open",value:r?.opens||shop.opens||"09:00"});
     const close=el("input","",{type:"time",className:"hour-close",value:r?.closes||shop.closes||"18:00"});
     const label=el("label","");label.append(enabled," "+name);
@@ -196,7 +197,7 @@ async function loadAdminProfessionals(){
   drawScheduleWarnings();
   const selected=adminProfessionals.find(p=>String(p.id)===$("mp").value);
   fill("md",nextDays(selected?selected.weekly_hours.filter(h=>h.active).map(h=>h.day_of_week):shop.days).map(d=>[d,date(d)]));
-  if(!editingPro)hoursEditor([]);
+  if(!editingPro)hoursEditor([],true);
 }
 function drawScheduleWarnings(){
   const warnings=panelBookings.filter(b=>{
@@ -229,7 +230,7 @@ function editProfessional(p){
 }
 function clearProfessionalForm(){
   editingPro=null;$("proid").value="";$("proname").value="";$("prospecialty").value="";$("proactive").checked=true;
-  $("proformtitle").textContent="Agregar profesional";hoursEditor([]);
+  $("proformtitle").textContent="Agregar profesional";hoursEditor([],true);
 }
 $("proclear").onclick=clearProfessionalForm;
 $("proform").onsubmit=async e=>{
