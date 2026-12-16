@@ -66,6 +66,15 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 <div class="row"><button type="button" id="add">Agregar servicio</button><button class="go">Guardar cambios</button></div>
 </form>
 </section>
+<section id="admin" hidden>
+<form id="new">
+<label for="akey">Tu código de administrador</label><input id="akey" type="password" required>
+<label for="nname">Nombre de la barbería</label><input id="nname" required minlength="2" maxlength="60">
+<label for="nslug">Nombre en el link (minúsculas, números y guiones)</label><input id="nslug" required pattern="[a-z0-9\-]{3,40}" placeholder="barberia-juan" autocapitalize="none">
+<button class="go">Crear barbería</button>
+</form>
+<div id="made" class="box" hidden><p id="info" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button type="button" id="copy">Copiar datos para el barbero</button></div>
+</section>
 <footer><a id="nav" href="#panel">Soy el barbero</a></footer>
 </main>
 <script>
@@ -128,8 +137,10 @@ async function loadFree(){
   catch(e){if(n===freq)fill("mh",[["",e.message]])}
 }
 async function route(){
-  const admin=location.hash==="#panel";say("Cargando…");
-  $("client").hidden=$("login").hidden=$("panel").hidden=true;
+  const admin=location.hash==="#panel",owner=location.hash==="#admin";say("Cargando…");
+  $("client").hidden=$("login").hidden=$("panel").hidden=$("admin").hidden=true;
+  document.querySelector("footer").hidden=owner;
+  if(owner){$("title").textContent=document.title="Nueva barbería";$("admin").hidden=false;say("");return}
   $("nav").textContent=admin?"Volver a reservas":"Soy el barbero";$("nav").href=admin?"#":"#panel";
   try{
     shop=await rpc("barber_shop",{p_slug:SHOP});if(!shop)throw Error("No encontramos esta barbería. Revisá el link.");
@@ -156,6 +167,13 @@ $("manual").onsubmit=async e=>{e.preventDefault();const btn=e.submitter;btn.disa
   try{await rpc("barber_add",{p_slug:SHOP,p_key:key,p_service:+$("ms").value,p_day:$("md").value,p_slot:$("mh").value,p_name:$("mn").value,p_phone:$("mt").value});
     $("mn").value=$("mt").value="";await openPanel();say("Turno agregado.")}
   catch(x){say(x.message);await loadFree()}finally{btn.disabled=false}};
+$("new").onsubmit=async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;
+  try{const slug=$("nslug").value,code=await rpc("barber_create",{p_admin:$("akey").value.trim(),p_slug:slug,p_name:$("nname").value});
+    const link=location.origin+location.pathname+"?b="+slug;
+    $("info").textContent=`${$("nname").value}\nReservas: ${link}\nPanel: ${link}#panel\nCódigo del panel: ${code}`;
+    $("made").hidden=false;$("nname").value=$("nslug").value="";say("Barbería creada. Guardá el código: no se vuelve a mostrar.")}
+  catch(x){say(x.message)}finally{btn.disabled=false}};
+$("copy").onclick=()=>navigator.clipboard.writeText($("info").textContent).then(()=>say("Datos copiados."),()=>say("Seleccioná el texto y copialo."));
 $("add").onclick=()=>$("csvc").append(svcRow({}));
 $("refresh").onclick=()=>openPanel().then(()=>say("Agenda actualizada."),x=>say(x.message));
 $("out").onclick=()=>{remember("");route()};
