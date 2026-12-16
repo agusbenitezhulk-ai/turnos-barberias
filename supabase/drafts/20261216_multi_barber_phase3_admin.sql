@@ -339,7 +339,12 @@ as $function$
       jsonb_build_object(
         'id', pr.id,
         'name', pr.name,
-        'specialty', pr.specialty
+        'specialty', pr.specialty,
+        'weekly_hours', coalesce((
+          select jsonb_agg(wh.day_of_week order by wh.day_of_week)
+          from barber.barber_weekly_hours wh
+          where wh.barber_id = pr.id and wh.active
+        ), '[]'::jsonb)
       ) order by pr.id
     ),
     '[]'::jsonb
