@@ -16,6 +16,7 @@ button,input,.btn{font:inherit;color:inherit;background:var(--card);border:1px s
 button,.btn{cursor:pointer;text-decoration:none;display:inline-block}
 button[aria-pressed=true],.go{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
 button:disabled{opacity:.5}:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;width:100%;margin-bottom:8px}
 input:not([type=checkbox]){width:100%;margin-bottom:8px}label{display:block}
 .row{display:flex;gap:8px;flex-wrap:wrap}.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:8px}
 .promo{border:2px dashed var(--red)}.svc{display:flex;gap:8px}.svc input:last-of-type{width:110px}.svc button{margin-bottom:8px}
@@ -43,6 +44,15 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 
 <section id="panel" hidden>
 <div class="row"><button id="refresh">Actualizar</button><button id="share">Copiar link de reservas</button><button id="out">Salir</button></div>
+<h2>Cargar un turno</h2>
+<form id="manual" class="box">
+<label for="ms">Servicio</label><select id="ms"></select>
+<label for="md">Día</label><select id="md"></select>
+<label for="mh">Horario</label><select id="mh" required></select>
+<label for="mn">Nombre del cliente</label><input id="mn" required minlength="2" maxlength="60">
+<label for="mt">WhatsApp (opcional)</label><input id="mt" type="tel">
+<button class="go">Agregar a la agenda</button>
+</form>
 <h2>Próximos turnos</h2><div id="list"></div>
 <h2>Mi barbería</h2>
 <form id="conf">
@@ -93,8 +103,8 @@ async function loadSlots(){
 function drawPanel(p){
   $("list").replaceChildren(...p.bookings.map(b=>{
     const box=el("div","",{className:"box"}),row=el("div","",{className:"row"});
-    row.append(el("a","Recordar por WhatsApp",{className:"btn",target:"_blank",rel:"noopener",href:wa(b.phone,`Hola ${b.client}, te esperamos el ${date(b.day)} a las ${b.slot} en ${p.name} (${b.service}). Si no podés venir, avisanos.`)}),
-      el("button","Cancelar turno",{type:"button",onclick:async e=>{const t=e.target;if(t.dataset.ok!=="1"){t.dataset.ok="1";t.textContent="Tocá otra vez para cancelar";return}
+    if(b.phone)row.append(el("a","Recordar por WhatsApp",{className:"btn",target:"_blank",rel:"noopener",href:wa(b.phone,`Hola ${b.client}, te esperamos el ${date(b.day)} a las ${b.slot} en ${p.name} (${b.service}). Si no podés venir, avisanos.`)}));
+    row.append(el("button","Cancelar turno",{type:"button",onclick:async e=>{const t=e.target;if(t.dataset.ok!=="1"){t.dataset.ok="1";t.textContent="Tocá otra vez para cancelar";return}
         try{await rpc("barber_cancel",{p_slug:SHOP,p_key:key,p_id:b.id});await openPanel();say("Turno cancelado.")}catch(x){say(x.message)}}}));
     box.append(el("strong",date(b.day)+" · "+b.slot),el("div",b.client+" · "+b.service),row);return box}));
   if(!p.bookings.length)$("list").textContent="Todavía no hay turnos. Compartí el link de reservas.";
@@ -108,6 +118,14 @@ async function openPanel(){
   $("cname").value=p.name;$("cpromo").value=p.promo;$("copen").value=p.opens;$("cclose").value=p.closes;$("cmin").value=p.slot_min;
   $("cdays").replaceChildren(...DN.map((n,i)=>{const l=el("label",""),c=el("input","",{type:"checkbox",value:i,checked:p.days.includes(i)});l.append(c," "+n);return l}));
   $("csvc").replaceChildren(...p.services.map(svcRow));
+  shop=p;fill("ms",p.services.map(s=>[s.id,s.name]));fill("md",nextDays().map(d=>[d,date(d)]));await loadFree();
+}
+function fill(id,items){const s=$(id),old=s.value;s.replaceChildren(...items.map(([v,t])=>el("option",t,{value:v})));if(items.some(i=>String(i[0])===old))s.value=old}
+let freq=0;
+async function loadFree(){
+  const n=++freq,d=$("md").value;fill("mh",[["","Buscando…"]]);
+  try{const l=d?await rpc("barber_free",{p_slug:SHOP,p_key:key,p_day:d}):[];if(n===freq)fill("mh",l.length?l.map(h=>[h,h]):[["","Sin horarios libres"]])}
+  catch(e){if(n===freq)fill("mh",[["",e.message]])}
 }
 async function route(){
   const admin=location.hash==="#panel";say("Cargando…");
@@ -133,6 +151,11 @@ $("conf").onsubmit=async e=>{e.preventDefault();
     days:[...$("cdays").querySelectorAll(":checked")].map(c=>+c.value),
     services:[...$("csvc").children].map(d=>{const[n,pr]=d.querySelectorAll("input");return{id:d.dataset.id||null,name:n.value,price:+pr.value}})};
   try{await rpc("barber_save",{p_slug:SHOP,p_key:key,p});await openPanel();say("Cambios guardados.")}catch(x){say(x.message)}};
+$("md").onchange=loadFree;
+$("manual").onsubmit=async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;
+  try{await rpc("barber_add",{p_slug:SHOP,p_key:key,p_service:+$("ms").value,p_day:$("md").value,p_slot:$("mh").value,p_name:$("mn").value,p_phone:$("mt").value});
+    $("mn").value=$("mt").value="";await openPanel();say("Turno agregado.")}
+  catch(x){say(x.message);await loadFree()}finally{btn.disabled=false}};
 $("add").onclick=()=>$("csvc").append(svcRow({}));
 $("refresh").onclick=()=>openPanel().then(()=>say("Agenda actualizada."),x=>say(x.message));
 $("out").onclick=()=>{remember("");route()};
