@@ -180,3 +180,24 @@ SELECT, sin modificar la base:
 
 Esta auditoría fue de solo lectura sobre el proyecto Supabase conectado.
 No se aplicaron fases, no se alteraron permisos ni se modificaron reservas.
+
+## Correcciones de frontend y horario legacy
+
+La revisión estática encontró y corrigió dos errores en el frontend:
+
+- El panel de carga manual recibía `weekly_hours` como objetos
+  (`{day_of_week, active, opens, closes}`) pero los trataba como números.
+  Ahora transforma los días activos a números DOW antes de generar el calendario.
+- El editor de horarios ahora respeta `active=false` al marcar los días.
+
+También se alineó el formulario “Mi barbería” con el nuevo modelo:
+- Los horarios globales ya no se editan desde el perfil general; se configuran
+  dentro de cada profesional.
+- La RPC legacy `barber_save` conserva la firma para clientes anteriores,
+  actualiza perfil/servicios/duración global de slot, pero no sobrescribe
+  `barber_weekly_hours` ni los días/horarios individuales.
+- La duración de slot sigue siendo un parámetro global de la barbería en esta
+  versión. Duraciones por servicio quedan fuera de alcance.
+
+Estas son correcciones de código en la rama feature. No hubo prueba en navegador
+ni ejecución de estas RPC en PostgreSQL.
