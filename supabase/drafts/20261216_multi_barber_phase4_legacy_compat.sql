@@ -186,6 +186,12 @@ declare
   pr barber.barbers;
   ph text := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
 begin
+  -- Shared configuration lock allows concurrent bookings across professionals,
+  -- but serializes them against shop-wide slot_min changes and professional creation.
+  perform pg_advisory_xact_lock_shared(
+    hashtextextended('barber-shop-config:' || s.id::text, 0)
+  );
+
   select * into pr
   from barber.barbers
   where shop_id = s.id and active
