@@ -441,5 +441,5 @@ commit;
 -- barber_professional_block_add(slug,key,barber_id,date,all_day,starts_at,ends_at,reason) -> bigint
 -- barber_professional_block_delete(slug,key,block_id) -> boolean
 --
--- This phase does not grant EXECUTE explicitly. Review Supabase function grants
--- and the project's existing RPC exposure conventions before applying.
+-- EXECUTE is explicitly revoked from PUBLIC/authenticated and granted only
+-- to anon/service_role above. Verify these ACLs in development after applying.
