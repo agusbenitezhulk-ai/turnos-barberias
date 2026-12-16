@@ -1,3 +1,7 @@
 # Turnos para barberías
 
-Prototipo de turnos, recordatorios y promos. Datos de ejemplo: no guarda reservas ni envía mensajes.
+Reservas, agenda del local, promo y recordatorios por WhatsApp.
+
+- Clientes: el link del sitio.
+- Barbero: el link terminado en `#panel`, con su código privado (no guardarlo en este repositorio).
+- Datos: Supabase, proyecto `turnos-barberias`; las tablas no son accesibles directamente, solo por funciones `barber_*`.
