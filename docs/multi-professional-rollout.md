@@ -201,3 +201,21 @@ También se alineó el formulario “Mi barbería” con el nuevo modelo:
 
 Estas son correcciones de código en la rama feature. No hubo prueba en navegador
 ni ejecución de estas RPC en PostgreSQL.
+
+## Sincronización de escrituras y revisión de permisos
+
+- `barber_professional_save` ahora bloquea la fila del profesional antes de
+  cambiar nombre/estado, para serializar activación/desactivación con reservas,
+  bloqueos y cambios de horario.
+- `barber_save` (fase 4) bloquea las filas de profesionales en orden estable
+  antes de cambiar `slot_min`, evitando que un cambio global de duración se
+  cruce con una reserva en curso.
+- La validación de servicios en `barber_save` exige un array JSON y rechaza
+  duración de turno ausente o fuera de rango.
+
+Se agregó la revisión de permisos en
+`docs/rpc-security-review.md`. El advisor actual marca 14 RPC legacy
+SECURITY DEFINER accesibles por anon y authenticated. La aplicación web usa
+el rol anon; no se revocaron permisos. Cualquier reducción de ACL debe
+confirmar primero que no existan integraciones externas que dependan de
+authenticated y probarse en desarrollo.
