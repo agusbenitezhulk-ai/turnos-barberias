@@ -29,10 +29,11 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 
 <section id="client" hidden>
 <div class="box promo" id="promo"></div>
-<h2>1. Servicio</h2><div class="row" id="servs"></div>
-<h2>2. Día</h2><div class="row" id="days"></div>
-<h2>3. Horario</h2><div class="row" id="slots"></div>
-<h2>4. Tus datos</h2>
+<h2>1. Profesional</h2><div class="row" id="pros"></div>
+<h2>2. Servicio</h2><div class="row" id="servs"></div>
+<h2>3. Día</h2><div class="row" id="days"></div>
+<h2>4. Horario</h2><div class="row" id="slots"></div>
+<h2>5. Tus datos</h2>
 <form id="book"><label for="nom">Nombre</label><input id="nom" required minlength="2" maxlength="60" autocomplete="name">
 <label for="tel">WhatsApp, con código de área, sin 0 ni 15</label><input id="tel" type="tel" required autocomplete="tel-national">
 <button class="go">Reservar turno</button></form>
@@ -46,6 +47,7 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 <div class="row"><button id="refresh">Actualizar</button><button id="share">Copiar link de reservas</button><button id="out">Salir</button></div>
 <h2>Cargar un turno</h2>
 <form id="manual" class="box">
+<label for="mp">Profesional</label><select id="mp"></select>
 <label for="ms">Servicio</label><select id="ms"></select>
 <label for="md">Día</label><select id="md"></select>
 <label for="mh">Horario</label><select id="mh" required></select>
@@ -53,6 +55,30 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 <label for="mt">WhatsApp (opcional)</label><input id="mt" type="tel">
 <button class="go">Agregar a la agenda</button>
 </form>
+<h2>Equipo y profesionales</h2>
+<div id="prolist"></div>
+<form id="proform" class="box">
+<h3 id="proformtitle">Agregar profesional</h3>
+<input id="proid" type="hidden">
+<label for="proname">Nombre del profesional</label><input id="proname" required minlength="2" maxlength="60">
+<label for="prospecialty">Especialidad</label><input id="prospecialty" maxlength="80" placeholder="Barbero, colorista, etc.">
+<label><input id="proactive" type="checkbox" checked> Profesional activo</label>
+<h3>Horarios semanales</h3><div id="prohours"></div>
+<div class="row"><button class="go">Guardar profesional y horarios</button><button type="button" id="proclear">Nuevo</button></div>
+</form>
+<h3>Vacaciones y bloqueos</h3>
+<form id="blockform" class="box">
+<label for="blockpro">Profesional</label><select id="blockpro" required></select>
+<label for="blockdate">Fecha</label><input id="blockdate" type="date" required>
+<label><input id="blockall" type="checkbox" checked> Día completo</label>
+<div id="blocktimes" hidden>
+<label for="blockstart">Desde</label><input id="blockstart" type="time">
+<label for="blockend">Hasta</label><input id="blockend" type="time">
+</div>
+<label for="blockreason">Motivo (opcional)</label><input id="blockreason" maxlength="160">
+<button class="go">Guardar bloqueo</button>
+</form>
+<div id="blocklist"></div>
 <h2>Próximos turnos</h2><div id="list"></div>
 <h2>Mi barbería</h2>
 <form id="conf">
@@ -80,7 +106,7 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 <script>
 const URL_="https://kluujtpkrzwbzgcogens.supabase.co/rest/v1/rpc/",PUB="sb_publishable_-T_JvfweCzCHL7SMcpA58Q_0gPGzx2S";
 const SHOP=new URLSearchParams(location.search).get("b")||"el-corte",$=id=>document.getElementById(id),DN=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
-let shop,serv,day,slot,key="",req=0;
+let shop,serv,day,slot,key="",req=0,barberId=null,professionals=[],adminProfessionals=[],editingPro=null;
 try{key=localStorage.getItem("key-"+SHOP)||""}catch{}
 const remember=v=>{key=v;try{localStorage.setItem("key-"+SHOP,v)}catch{}};
 async function rpc(f,args){
@@ -98,12 +124,13 @@ const wa=(phone,text)=>"https://wa.me/"+(phone.length===10?"549"+phone:phone)+"?
 
 function drawClient(){
   $("promo").textContent=shop.promo;$("promo").hidden=!shop.promo;
+  $("pros").replaceChildren(...professionals.map(p=>chip(p.name+(p.specialty?" · "+p.specialty:""),p.id===barberId,()=>{barberId=p.id;slot=null;drawClient();loadSlots()})));
   $("servs").replaceChildren(...shop.services.map(s=>chip(s.name+" $"+s.price.toLocaleString("es-AR"),s.id===serv,()=>{serv=s.id;drawClient()})));
   $("days").replaceChildren(...nextDays().map(d=>chip(date(d),d===day,()=>{day=d;slot=null;drawClient();loadSlots()})));
 }
 async function loadSlots(){
   const n=++req;$("slots").textContent="Buscando horarios…";
-  try{const list=await rpc("barber_slots",{p_slug:SHOP,p_day:day});if(n!==req)return;
+  try{const list=await rpc("barber_slots_for",{p_slug:SHOP,p_barber_id:barberId,p_day:day});if(n!==req)return;
     if(!list.includes(slot))slot=null;
     const paint=()=>$("slots").replaceChildren(...list.map(h=>chip(h,h===slot,()=>{slot=h;paint()})));
     paint();if(!list.length)$("slots").textContent="No quedan horarios este día. Elegí otro.";
@@ -127,15 +154,95 @@ async function openPanel(){
   $("cname").value=p.name;$("cpromo").value=p.promo;$("copen").value=p.opens;$("cclose").value=p.closes;$("cmin").value=p.slot_min;
   $("cdays").replaceChildren(...DN.map((n,i)=>{const l=el("label",""),c=el("input","",{type:"checkbox",value:i,checked:p.days.includes(i)});l.append(c," "+n);return l}));
   $("csvc").replaceChildren(...p.services.map(svcRow));
-  shop=p;fill("ms",p.services.map(s=>[s.id,s.name]));fill("md",nextDays().map(d=>[d,date(d)]));await loadFree();
+  shop=p;fill("ms",p.services.map(s=>[s.id,s.name]));fill("md",nextDays().map(d=>[d,date(d)]));await loadAdminProfessionals();await loadBlocks();await loadFree();
 }
 function fill(id,items){const s=$(id),old=s.value;s.replaceChildren(...items.map(([v,t])=>el("option",t,{value:v})));if(items.some(i=>String(i[0])===old))s.value=old}
 let freq=0;
 async function loadFree(){
   const n=++freq,d=$("md").value;fill("mh",[["","Buscando…"]]);
-  try{const l=d?await rpc("barber_free",{p_slug:SHOP,p_key:key,p_day:d}):[];if(n===freq)fill("mh",l.length?l.map(h=>[h,h]):[["","Sin horarios libres"]])}
+  try{const selected=+$("mp").value;const l=d&&selected?await rpc("barber_free_for",{p_slug:SHOP,p_key:key,p_barber_id:selected,p_day:d}):[];if(n===freq)fill("mh",l.length?l.map(h=>[h,h]):[["","Sin horarios libres"]])}
   catch(e){if(n===freq)fill("mh",[["",e.message]])}
 }
+
+function hoursEditor(rows=[]){
+  const byDay=new Map(rows.map(x=>[+x.day_of_week,x]));
+  $("prohours").replaceChildren(...DN.map((name,i)=>{
+    const r=byDay.get(i),wrap=el("div","",{className:"box pro-hour"});wrap.dataset.day=i;
+    const enabled=el("input","",{type:"checkbox",className:"hour-active",checked:!!r});
+    const open=el("input","",{type:"time",className:"hour-open",value:r?.opens||shop.opens||"09:00"});
+    const close=el("input","",{type:"time",className:"hour-close",value:r?.closes||shop.closes||"18:00"});
+    const label=el("label","");label.append(enabled," "+name);
+    wrap.append(label,el("label","Abre"),open,el("label","Cierra"),close);
+    return wrap;
+  }));
+}
+async function loadAdminProfessionals(){
+  adminProfessionals=await rpc("barber_professionals_panel",{p_slug:SHOP,p_key:key});
+  $("prolist").replaceChildren(...adminProfessionals.map(p=>{
+    const b=el("div","",{className:"box"}),row=el("div","",{className:"row"});
+    b.append(el("strong",p.name+(p.specialty?" · "+p.specialty:"")));
+    b.append(el("div",p.active?"Activo":"Inactivo"));
+    row.append(el("button","Editar",{type:"button",onclick:()=>editProfessional(p)}));
+    if(p.active)row.append(el("button","Desactivar",{type:"button",onclick:async()=>{
+      try{await rpc("barber_professional_save",{p_slug:SHOP,p_key:key,p_barber_id:p.id,p_name:p.name,p_specialty:p.specialty,p_active:false});await loadAdminProfessionals();say("Profesional desactivado.")}catch(e){say(e.message)}
+    }}));
+    else row.append(el("button","Reactivar",{type:"button",onclick:async()=>{
+      try{await rpc("barber_professional_save",{p_slug:SHOP,p_key:key,p_barber_id:p.id,p_name:p.name,p_specialty:p.specialty,p_active:true});await loadAdminProfessionals();say("Profesional reactivado.")}catch(e){say(e.message)}
+    }}));
+    b.append(row);return b;
+  }));
+  fill("mp",adminProfessionals.filter(p=>p.active).map(p=>[p.id,p.name]));
+  fill("blockpro",adminProfessionals.map(p=>[p.id,p.name+(p.active?"":" (inactivo)")]));
+  if(!editingPro)hoursEditor([]);
+}
+function editProfessional(p){
+  editingPro=p.id;$("proid").value=p.id;$("proname").value=p.name;$("prospecialty").value=p.specialty||"";$("proactive").checked=p.active;
+  $("proformtitle").textContent="Editar profesional";
+  hoursEditor(p.weekly_hours||[]);
+  $("proform").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function clearProfessionalForm(){
+  editingPro=null;$("proid").value="";$("proname").value="";$("prospecialty").value="";$("proactive").checked=true;
+  $("proformtitle").textContent="Agregar profesional";hoursEditor([]);
+}
+$("proclear").onclick=clearProfessionalForm;
+$("proform").onsubmit=async e=>{
+  e.preventDefault();const btn=e.submitter;btn.disabled=true;
+  try{
+    const id=await rpc("barber_professional_save",{p_slug:SHOP,p_key:key,p_barber_id:editingPro,p_name:$("proname").value,p_specialty:$("prospecialty").value,p_active:$("proactive").checked});
+    const hours=[...$("prohours").children].filter(w=>w.querySelector(".hour-active").checked).map(w=>({
+      day_of_week:+w.dataset.day,opens:w.querySelector(".hour-open").value,closes:w.querySelector(".hour-close").value,active:true
+    }));
+    await rpc("barber_professional_hours_save",{p_slug:SHOP,p_key:key,p_barber_id:id,p_hours:hours});
+    editingPro=id;await loadAdminProfessionals();const saved=adminProfessionals.find(p=>p.id===id);if(saved)editProfessional(saved);
+    say("Profesional y horarios guardados.");
+  }catch(x){say(x.message)}finally{btn.disabled=false}
+};
+$("blockall").onchange=()=>{$("blocktimes").hidden=$("blockall").checked};
+async function loadBlocks(){
+  const id=+$("blockpro").value;if(!id){$("blocklist").replaceChildren();return}
+  const from=new Date().toISOString().slice(0,10),to=new Date(Date.now()+180*864e5).toISOString().slice(0,10);
+  try{
+    const blocks=await rpc("barber_professional_blocks",{p_slug:SHOP,p_key:key,p_barber_id:id,p_from:from,p_to:to});
+    $("blocklist").replaceChildren(...blocks.map(bl=>{
+      const row=el("div","",{className:"box"}),desc=bl.all_day?"Día completo":bl.starts_at+" a "+bl.ends_at;
+      row.append(el("strong",date(bl.date)+" · "+desc),el("div",bl.reason||"Sin motivo"),
+        el("button","Eliminar bloqueo",{type:"button",onclick:async()=>{
+          try{await rpc("barber_professional_block_delete",{p_slug:SHOP,p_key:key,p_block_id:bl.id});await loadBlocks();say("Bloqueo eliminado.")}catch(e){say(e.message)}
+        }}));return row;
+    }));
+    if(!blocks.length)$("blocklist").textContent="No hay bloqueos en los próximos 180 días.";
+  }catch(e){$("blocklist").textContent=e.message}
+}
+$("blockpro").onchange=loadBlocks;
+$("blockform").onsubmit=async e=>{
+  e.preventDefault();const btn=e.submitter;btn.disabled=true;
+  try{
+    await rpc("barber_professional_block_add",{p_slug:SHOP,p_key:key,p_barber_id:+$("blockpro").value,p_date:$("blockdate").value,p_all_day:$("blockall").checked,p_starts_at:$("blockall").checked?null:$("blockstart").value,p_ends_at:$("blockall").checked?null:$("blockend").value,p_reason:$("blockreason").value});
+    $("blockreason").value="";await loadBlocks();say("Bloqueo guardado.");
+  }catch(x){say(x.message)}finally{btn.disabled=false}
+};
+
 async function route(){
   const admin=location.hash==="#panel",owner=location.hash==="#admin";say("Cargando…");
   $("client").hidden=$("login").hidden=$("panel").hidden=$("admin").hidden=true;
@@ -148,12 +255,15 @@ async function route(){
     if(admin){if(key)try{await openPanel();return}catch(e){say(e.message)}$("login").hidden=false;return}
     if(!shop.services.some(s=>s.id===serv))serv=shop.services[0]?.id;
     if(!nextDays().includes(day))day=nextDays()[0];
+    professionals=await rpc("barber_professionals_public",{p_slug:SHOP});
+    if(!professionals.length)throw Error("Esta barbería todavía no tiene profesionales activos.");
+    if(!professionals.some(p=>p.id===barberId))barberId=professionals[0].id;
     $("client").hidden=false;drawClient();if(day)await loadSlots();
   }catch(e){say(e.message)}
 }
 $("book").onsubmit=async e=>{e.preventDefault();if(!slot)return say("Elegí un horario.");
   const btn=e.submitter;btn.disabled=true;
-  try{await rpc("barber_book",{p_slug:SHOP,p_service:serv,p_day:day,p_slot:slot,p_name:$("nom").value,p_phone:$("tel").value});
+  try{await rpc("barber_book_for",{p_slug:SHOP,p_barber_id:barberId,p_service:serv,p_day:day,p_slot:slot,p_name:$("nom").value,p_phone:$("tel").value});
     const done="Listo, tu turno es el "+date(day)+" a las "+slot+".";slot=null;e.target.reset();await loadSlots();say(done)}
   catch(x){say(x.message);await loadSlots()}finally{btn.disabled=false}};
 $("enter").onsubmit=async e=>{e.preventDefault();key=$("key").value.trim();try{await openPanel();remember(key);$("key").value="";say("")}catch(x){key="";say(x.message)}};
@@ -163,8 +273,9 @@ $("conf").onsubmit=async e=>{e.preventDefault();
     services:[...$("csvc").children].map(d=>{const[n,pr]=d.querySelectorAll("input");return{id:d.dataset.id||null,name:n.value,price:+pr.value}})};
   try{await rpc("barber_save",{p_slug:SHOP,p_key:key,p});await openPanel();say("Cambios guardados.")}catch(x){say(x.message)}};
 $("md").onchange=loadFree;
+$("mp").onchange=loadFree;
 $("manual").onsubmit=async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;
-  try{await rpc("barber_add",{p_slug:SHOP,p_key:key,p_service:+$("ms").value,p_day:$("md").value,p_slot:$("mh").value,p_name:$("mn").value,p_phone:$("mt").value});
+  try{await rpc("barber_add_for",{p_slug:SHOP,p_key:key,p_barber_id:+$("mp").value,p_service:+$("ms").value,p_day:$("md").value,p_slot:$("mh").value,p_name:$("mn").value,p_phone:$("mt").value});
     $("mn").value=$("mt").value="";await openPanel();say("Turno agregado.")}
   catch(x){say(x.message);await loadFree()}finally{btn.disabled=false}};
 $("new").onsubmit=async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;
