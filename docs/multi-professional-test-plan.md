@@ -142,8 +142,8 @@ frontend but still require browser and database integration tests.
 - F30 — Guardado atómico de profesional y horarios: enviar un horario inválido; la operación completa debe fallar y no crear ni modificar el profesional ni borrar su agenda anterior. Reintentar con datos válidos y comprobar que perfil y agenda quedan guardados juntos.
 - F31 — Calificación inmutable: calificar un turno pasado; un segundo intento con otra puntuación debe rechazarse y la puntuación original debe mantenerse.
 
-- C11 — Escritor legacy vs escritor nuevo: una reserva mediante `barber_book` y otra mediante `barber_book_for` para el mismo profesional/día/hora deben dejar solo una reserva activa.
-- C12 — Carga manual vs reserva pública: `barber_add_for` y `barber_book_for` para el mismo profesional/día/hora deben dejar solo una reserva activa.
-- C13 — Cancelación concurrente: si un turno se cancela mientras otro cliente consulta disponibilidad, el resultado puede ser conservador; nunca debe permitir dos reservas solapadas.
-- C14 — Simultaneidad entre profesionales: después del reemplazo del índice global, dos reservas en el mismo shop/día/hora con profesionales distintos deben poder confirmarse.
+- C14 — Escritor legacy vs escritor nuevo: una reserva mediante `barber_book` y otra mediante `barber_book_for` para el mismo profesional/día/hora deben dejar solo una reserva activa.
+- C15 — Carga manual vs reserva pública: `barber_add_for` y `barber_book_for` para el mismo profesional/día/hora deben dejar solo una reserva activa.
+- C16 — Cancelación concurrente: si un turno se cancela mientras otro cliente consulta disponibilidad, el resultado puede ser conservador; nunca debe permitir dos reservas solapadas.
+- C17 — Simultaneidad entre profesionales: después del reemplazo del índice global, dos reservas en el mismo shop/día/hora con profesionales distintos deben poder confirmarse.
 - F32 — Agenda JSON nula/malformada: enviar `day_of_week: null`, `opens: null` o `closes: null`; la RPC debe rechazar la operación y conservar intacta la agenda anterior.
