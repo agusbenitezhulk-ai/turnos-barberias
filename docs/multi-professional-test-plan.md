@@ -137,3 +137,7 @@ stores them in browser localStorage scoped by shop slug and offers manual recove
 for another device. Clearing browser storage removes the local copy, so customers
 must retain the displayed/copied code. These behaviors are specified in the
 frontend but still require browser and database integration tests.
+
+
+- F30 — Guardado atómico de profesional y horarios: enviar un horario inválido; la operación completa debe fallar y no crear ni modificar el profesional ni borrar su agenda anterior. Reintentar con datos válidos y comprobar que perfil y agenda quedan guardados juntos.
+- F31 — Calificación inmutable: calificar un turno pasado; un segundo intento con otra puntuación debe rechazarse y la puntuación original debe mantenerse.
