@@ -83,6 +83,15 @@ begin
     values (s.id, btrim(p_name), coalesce(btrim(p_specialty), ''), coalesce(p_active, true))
     returning id into saved_id;
   else
+    -- Serialize activation/deactivation and edits with bookings/blocks/schedule writes.
+    perform 1
+    from barber.barbers
+    where id = p_barber_id and shop_id = s.id
+    for update;
+    if not found then
+      raise exception 'Profesional no encontrado en esta barbería';
+    end if;
+
     update barber.barbers
     set name = btrim(p_name),
         specialty = coalesce(btrim(p_specialty), ''),
