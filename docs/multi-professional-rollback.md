@@ -138,3 +138,13 @@ A read-only query against the connected project on 2026-12-16 returned:
 Therefore production is still on the legacy schema. No rollback action is
 currently needed, and none of the multi-professional SQL drafts has been
 applied. This document is a runbook design, not proof of a rehearsed rollback.
+
+
+## Deployment pause requirement
+
+Phase 1 backfills current bookings but legacy writers only begin assigning
+`barber_id` after Phase 4. Pause public and owner booking writes before Phase 1
+and keep them paused until Phase 4 has committed, smoke tests pass, and the
+preflight reports zero NULL/invalid assignments. Do not expose Phase 3 block
+administration before legacy writers are upgraded; otherwise a legacy booking
+with NULL `barber_id` could evade the block-conflict query.
