@@ -95,3 +95,24 @@ After applying phases 2 and 3 in development, verify:
 - No concurrency test has been run.
 - No SQL from these draft files has been applied to the connected production
   project.
+
+## Additional regression cases from static review
+
+| ID | Scenario | Expected result |
+| --- | --- | --- |
+| F15 | Change a professional's weekly hours after future bookings already exist | Existing bookings remain unchanged; the schedule update must not silently cancel or move them. The owner UI should make any now-out-of-hours bookings visible for manual resolution. |
+| F16 | Save weekly hours with an invalid `active` value or malformed time | The RPC rejects the entire change; the previously saved weekly schedule remains intact. |
+| F17 | Add a partial block outside the professional's opening hours | The block may be stored, but it must not create availability or alter existing bookings. |
+| F18 | Add two overlapping blocks for the same professional/date | Availability remains unavailable for the union of both blocks; duplicate blocks must not expose a blocked slot. |
+| F19 | Deactivate the default professional while another professional remains active | Legacy booking and availability RPCs route to the lowest-ID remaining active professional. |
+| F20 | Deactivate the only active professional | Public professional list is empty; legacy and professional-specific booking attempts fail safely. |
+
+| ID | Session A | Session B | Expected result |
+| --- | --- | --- | --- |
+| C11 | Save a new weekly schedule for A | Add a block for A | Both operations serialize on A's professional row; the final state reflects a complete committed order, never a partial schedule. |
+| C12 | Delete a block for A | Book A in the formerly blocked interval | The booking may succeed only if the block deletion commits first and all other availability checks pass. |
+| C13 | Change shop-wide slot length | Book a slot for any professional | The operations serialize through professional row locks; no booking is accepted using a mixed old/new slot length. |
+
+These are additional specifications only. They have not been executed. In particular,
+F15 requires the owner agenda to surface bookings that no longer fit the edited
+weekly schedule; it must never silently alter customer reservations.
