@@ -110,3 +110,18 @@ start. Blocks are scoped to the professional and date.
 - No se ejecutó SQL en Supabase; las funciones todavía no se han probado en PostgreSQL.
 - No se ejecutaron pruebas concurrentes reales: requieren dos sesiones contra una base de desarrollo.
 - No se modificó `main`, producción ni reservas reales.
+
+## Preflight de cutover (solo lectura)
+
+Se agregó `supabase/drafts/20261216_multi_barber_preflight_readonly.sql`.
+Ejecutarlo únicamente en una base descartable/desarrollo después de aplicar las
+fases 1–3. Contiene consultas SELECT para comprobar objetos, reservas sin
+profesional, asignaciones cruzadas entre barberías, duplicados por profesional,
+índices actuales, funciones públicas que escriben en `barber.bookings` y turnos
+futuros asignados a profesionales inactivos.
+
+El inventario de funciones es una ayuda de auditoría estática, no una prueba
+completa: revisar también cualquier escritura mediante SQL dinámico, triggers,
+jobs o integraciones externas. La consulta no modifica datos. No preparar ni
+ejecutar el reemplazo del índice global hasta que todos los escritores hayan
+sido revisados y las pruebas de concurrencia pasen.
