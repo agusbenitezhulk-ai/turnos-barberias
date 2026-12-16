@@ -79,7 +79,7 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 <button class="go">Guardar bloqueo</button>
 </form>
 <div id="blocklist"></div>
-<h2>Próximos turnos</h2><div id="list"></div>
+<h2>Próximos turnos</h2><div id="scheduleWarnings" class="box" hidden></div><div id="list"></div>
 <h2>Mi barbería</h2>
 <form id="conf">
 <label for="cname">Nombre</label><input id="cname" required maxlength="60">
@@ -104,7 +104,7 @@ small,footer{color:var(--mute)}footer{margin-top:28px}footer a{color:inherit}
 <script>
 const URL_="https://kluujtpkrzwbzgcogens.supabase.co/rest/v1/rpc/",PUB="sb_publishable_-T_JvfweCzCHL7SMcpA58Q_0gPGzx2S";
 const SHOP=new URLSearchParams(location.search).get("b")||"el-corte",$=id=>document.getElementById(id),DN=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
-let shop,serv,day,slot,key="",req=0,barberId=null,professionals=[],adminProfessionals=[],editingPro=null;
+let shop,serv,day,slot,key="",req=0,barberId=null,professionals=[],adminProfessionals=[],editingPro=null,panelBookings=[];
 try{key=localStorage.getItem("key-"+SHOP)||""}catch{}
 const remember=v=>{key=v;try{localStorage.setItem("key-"+SHOP,v)}catch{}};
 async function rpc(f,args){
@@ -157,7 +157,7 @@ async function openPanel(){
 }
 function fill(id,items){const s=$(id),old=s.value;s.replaceChildren(...items.map(([v,t])=>el("option",t,{value:v})));if(items.some(i=>String(i[0])===old))s.value=old}
 let freq=0;
-async async function loadFree(){
+async function loadFree(){
   const n=++freq,d=$("md").value;fill("mh",[["","Buscando…"]]);
   try{const selected=+$("mp").value;const l=d&&selected?await rpc("barber_free_for",{p_slug:SHOP,p_key:key,p_barber_id:selected,p_day:d}):[];if(n===freq)fill("mh",l.length?l.map(h=>[h,h]):[["","Sin horarios libres"]])}
   catch(e){if(n===freq)fill("mh",[["",e.message]])}
@@ -191,10 +191,33 @@ async function loadAdminProfessionals(){
     b.append(row);return b;
   }));
   fill("mp",adminProfessionals.filter(p=>p.active).map(p=>[p.id,p.name]));
-  fill("blockpro",adminProfessionals.map(p=>[p.id,p.name+(p.active?"":" (inactivo)")]));
+  fill("blockpro",adminProfessionals.map(p=>[p.id,p.name+(p.active?"":" (inactivo)")]));\n  drawScheduleWarnings();
   const selected=adminProfessionals.find(p=>String(p.id)===$("mp").value);
   fill("md",nextDays(selected?selected.weekly_hours.filter(h=>h.active).map(h=>h.day_of_week):shop.days).map(d=>[d,date(d)]));
   if(!editingPro)hoursEditor([]);
+}
+function drawScheduleWarnings(){
+  const warnings=panelBookings.filter(b=>{
+    const pro=adminProfessionals.find(p=>String(p.id)===String(b.barber_id));
+    if(!pro||!pro.active)return true;
+    const dow=new Date(b.day+"T12:00:00Z").getUTCDay();
+    const h=(pro.weekly_hours||[]).find(x=>+x.day_of_week===dow&&x.active!==false);
+    if(!h)return true;
+    const start=Number(b.slot.slice(0,2))*60+Number(b.slot.slice(3,5));
+    const end=start+(Number(shop.slot_min)||45);
+    const opens=Number(h.opens.slice(0,2))*60+Number(h.opens.slice(3,5));
+    const closes=Number(h.closes.slice(0,2))*60+Number(h.closes.slice(3,5));
+    return start<opens||end>closes;
+  });
+  const box=$("scheduleWarnings");
+  box.hidden=!warnings.length;
+  box.replaceChildren();
+  if(warnings.length){
+    box.append(el("strong","Atención: turnos fuera del horario actual"));
+    box.append(el("p",warnings.length+" turno(s) quedan fuera de los días u horarios configurados. No se cancelaron ni modificaron."));
+    for(const b of warnings)box.append(el("div",date(b.day)+" · "+b.slot+" · "+b.client+" · "+(b.barber_name||"Profesional")));
+    box.append(el("small","Revisalos y contactá al cliente si necesitás reprogramarlos."));
+  }
 }
 function editProfessional(p){
   editingPro=p.id;$("proid").value=p.id;$("proname").value=p.name;$("prospecialty").value=p.specialty||"";$("proactive").checked=p.active;
