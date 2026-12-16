@@ -309,6 +309,31 @@ begin
 end
 $function$;
 
+
+-- Public directory for the customer booking flow. Exposes only active professional
+-- identifiers and display fields; never returns owner keys or private shop data.
+create or replace function public.barber_professionals_public(p_slug text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', pr.id,
+        'name', pr.name,
+        'specialty', pr.specialty
+      ) order by pr.id
+    ),
+    '[]'::jsonb
+  )
+  from barber.shops s
+  join barber.barbers pr on pr.shop_id = s.id and pr.active
+  where s.slug = p_slug
+$function$;
+
 commit;
 
 -- Frontend contract:
