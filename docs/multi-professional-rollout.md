@@ -83,6 +83,13 @@ start. Blocks are scoped to the professional and date.
   and concurrent booking attempts.
 - Test daylight/timezone behavior, slot duration, and overlap handling before release.
 
+## Verificación estática del frontend (2026-12-16)
+
+- Se extrajo el script inline de `index.html` y se compiló con el parser JavaScript de Node/V8 (`new Function`): sintaxis válida.
+- Se revisaron los IDs HTML: no hay IDs duplicados y están presentes los controles de reserva, recuperación y listado de turnos.
+- Se confirmó estáticamente que el frontend llama a `barber_mine`, `barber_client_cancel` y `barber_rate`, y que almacena tokens por slug de barbería.
+- No hay workflow de GitHub Actions ejecutado para el último commit. No se ejecutó navegador, prueba end-to-end ni PostgreSQL descartable; por lo tanto, esto no equivale a una prueba funcional.
+
 ## Revisión técnica previa a pruebas (2026-12-16)
 
 ### Hallazgos que bloquean el corte a producción
