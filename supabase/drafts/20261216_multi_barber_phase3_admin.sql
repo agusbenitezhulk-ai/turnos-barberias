@@ -264,9 +264,27 @@ begin
     if p_starts_at is not null or p_ends_at is not null then
       raise exception 'Un bloqueo de día completo no lleva horario';
     end if;
+    if exists (
+      select 1 from barber.bookings bk
+      join barber.shops sh on sh.id = bk.shop_id
+      where bk.barber_id = p_barber_id and bk.day = p_date and not bk.cancelled
+        and bk.slot < sh.closes
+        and bk.slot + make_interval(mins => sh.slot_min) > sh.opens
+    ) then
+      raise exception 'No se puede bloquear el día: ya hay turnos reservados';
+    end if;
   else
     if p_starts_at is null or p_ends_at is null or p_ends_at <= p_starts_at then
       raise exception 'Indicá un rango horario válido';
+    end if;
+    if exists (
+      select 1 from barber.bookings bk
+      join barber.shops sh on sh.id = bk.shop_id
+      where bk.barber_id = p_barber_id and bk.day = p_date and not bk.cancelled
+        and bk.slot < p_ends_at
+        and bk.slot + make_interval(mins => sh.slot_min) > p_starts_at
+    ) then
+      raise exception 'Ese bloqueo se superpone con un turno reservado';
     end if;
   end if;
 
@@ -332,6 +350,49 @@ as $function$
   from barber.shops s
   join barber.barbers pr on pr.shop_id = s.id and pr.active
   where s.slug = p_slug
+$function$;
+
+
+-- Professional-aware owner agenda. Kept separate from barber_panel so the
+-- legacy response contract remains untouched while the frontend is migrated.
+create or replace function public.barber_professional_bookings_panel(
+  p_slug text,
+  p_key text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  s barber.shops := barber.auth(p_slug, p_key);
+  result jsonb;
+begin
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', bk.id,
+        'day', bk.day,
+        'slot', to_char(bk.slot, 'HH24:MI'),
+        'client', bk.client,
+        'phone', bk.phone,
+        'service', sv.name,
+        'barber_id', bk.barber_id,
+        'barber_name', pr.name
+      ) order by bk.day, bk.slot
+    ),
+    '[]'::jsonb
+  )
+  into result
+  from barber.bookings bk
+  left join barber.services sv on sv.id = bk.service_id
+  left join barber.barbers pr on pr.id = bk.barber_id
+  where bk.shop_id = s.id
+    and not bk.cancelled
+    and bk.day >= (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+
+  return result;
+end
 $function$;
 
 commit;
