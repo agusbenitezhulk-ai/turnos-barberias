@@ -1,5 +1,7 @@
 -- DRAFT ONLY — Phase 4: keep legacy RPC clients compatible with multi-professional data.
--- Requires phases 1–3 to be applied in a disposable development database.
+-- Requires Phase 1 schema and Phase 2 RPCs to be applied in a disposable
+-- development database. It is intentionally applied BEFORE Phase 3 so every
+-- legacy booking writer assigns barber_id before owner block tools are enabled.
 -- DO NOT apply to production. No index is dropped or changed here.
 --
 -- Compatibility policy:
