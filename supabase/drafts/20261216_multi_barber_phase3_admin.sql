@@ -325,13 +325,28 @@ set search_path to ''
 as $function$
 declare
   s barber.shops := barber.auth(p_slug, p_key);
+  target_barber_id bigint;
   affected integer;
 begin
-  delete from barber.barber_blocks bl
-  using barber.barbers pr
+  -- Serialize block deletion with bookings, block creation and schedule edits.
+  select bl.barber_id into target_barber_id
+  from barber.barber_blocks bl
+  join barber.barbers pr on pr.id = bl.barber_id
   where bl.id = p_block_id
-    and pr.id = bl.barber_id
     and pr.shop_id = s.id;
+
+  if target_barber_id is null then
+    return false;
+  end if;
+
+  perform 1
+  from barber.barbers
+  where id = target_barber_id and shop_id = s.id
+  for update;
+
+  delete from barber.barber_blocks bl
+  where bl.id = p_block_id
+    and bl.barber_id = target_barber_id;
 
   get diagnostics affected = row_count;
   return affected = 1;
