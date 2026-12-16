@@ -283,6 +283,7 @@ $("proform").onsubmit=async e=>{
     const hours=[...$("prohours").children].filter(w=>w.querySelector(".hour-active").checked).map(w=>({
       day_of_week:+w.dataset.day,opens:w.querySelector(".hour-open").value,closes:w.querySelector(".hour-close").value,active:true
     }));
+    if(!hours.length)throw new Error("Seleccioná al menos un día de atención.");
     const id=await rpc("barber_professional_save_with_hours",{p_slug:SHOP,p_key:key,p_barber_id:editingPro,p_name:$("proname").value,p_specialty:$("prospecialty").value,p_active:$("proactive").checked,p_hours:hours});
     editingPro=id;await loadAdminProfessionals();const saved=adminProfessionals.find(p=>p.id===id);if(saved)editProfessional(saved);
     say("Profesional y horarios guardados.");
